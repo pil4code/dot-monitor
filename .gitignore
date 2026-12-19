@@ -1,0 +1,20 @@
+/*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/build.ps1
+!/outputs/
+/outputs/*
+!/outputs/*.cjs
+!/outputs/monitor.html
+!/outputs/settings.example.json
+!/outputs/*.gif
+!/outputs/Dot.ico
+!/outputs/Start.cmd
+!/outputs/Dot Monitor.vbs
+!/work/
+/work/*
+!/work/DotMonitor.cs
+!/work/dot.py
+!/work/check.cjs
+!/work/render.cjs

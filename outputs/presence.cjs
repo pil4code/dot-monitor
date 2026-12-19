@@ -1,0 +1,277 @@
+const fs = require('node:fs'), path = require('node:path'), net = require('node:net')
+const home = process.env.CODEX_HOME || path.join(require('node:os').homedir(), '.codex')
+const config = path.join(__dirname,'settings.json')
+const files = new Map()
+// GPT-6.3 Astra Standard API equivalent, USD per million tokens.
+// https://developers.openai.com/api/docs/models/gpt-6.3-astra
+function astraCost(u) {
+  const long = u.input_tokens > 272000
+  const cached = Math.min(u.input_tokens,u.cached_input_tokens || 0)
+  const writes = Math.min(u.input_tokens-cached,u.cache_write_input_tokens || 0)
+  const fresh = u.input_tokens-cached-writes
+  return ((fresh*8+cached*0.4+writes*10)*(long?2:1)+u.output_tokens*(long?60:40))/1e6
+}
+function read(file) {
+  const {size,ino} = fs.statSync(file)
+  let f = files.get(file)
+  if (!f || f.ino !== ino || size < f.end) {
+    f = {ino,end:0,days:new Map(),tail:''}
+    files.set(file,f)
+  }
+  if (size === f.end) return
+  const fd = fs.openSync(file,'r'), buf = Buffer.alloc(256*1024)
+  try {
+    while (f.end < size) {
+      const n = fs.readSync(fd,buf,0,Math.min(buf.length,size-f.end),f.end)
+      if (!n) break
+      f.end += n
+      consume(f,buf.subarray(0,n))
+    }
+  } finally { fs.closeSync(fd) }
+}
+function consume(f,chunk) {
+      const lines = (f.tail + chunk.toString('latin1')).split('\n')
+      f.tail = lines.pop()
+      for (const line of lines) {
+        if (!/"type":"(event_msg|turn_context)"/.test(line.slice(0,125))) continue
+        let e
+        try { e = JSON.parse(line) } catch { continue }
+        if (e.type==='turn_context') {
+          const {model,effort}=e.payload
+          const at=Date.parse(e.timestamp)
+          if (model && model!=='codex-auto-review' && Number.isFinite(at)) {
+            const label=model.replace(/^gpt-([\d.]+)/i,'GPT-$1').replace(/-([a-z])/g,(_,c)=>' '+c.toUpperCase())
+            const level={minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max',none:'No'}[effort]
+            f.context={at,label:(label+(level?' · '+level+' reasoning':'')).slice(0,128)}
+          }
+          continue
+        }
+        if (e.type !== 'event_msg') continue
+        const p=e.payload, i=p.item, at=Date.parse(e.timestamp)
+        if (!Number.isFinite(at)) continue
+        const day=new Date(at).toDateString()
+        f.extra ??= new Map()
+        if (!f.extra.has(day)) f.extra.set(day,{prompts:0,files:new Set(),lines:0,intervals:[]})
+        const x=f.extra.get(day)
+        if (p.type==='task_started') { f.start=at; f.status='thinking' }
+        if (i?.type==='UserMessage' || p.type==='user_message') x.prompts++
+        if (i?.type==='Reasoning') f.status='thinking'
+        if (['CommandExecution','FileChange','McpToolCall','AgentMessage'].includes(i?.type)) f.status='working'
+        if (i?.type==='FileChange' && i.status==='completed') {
+          for (const [name,c] of Object.entries(i.changes)) {
+            x.files.add(name)
+            if (c.content) x.lines+=c.content.split('\n').length-Number(c.content.endsWith('\n'))
+            if (c.unified_diff) x.lines+=c.unified_diff.split('\n').filter(l=>l.startsWith('+')&&!l.startsWith('+++ ')).length
+          }
+        }
+        if (['task_complete','turn_aborted'].includes(p.type)) {
+          if (f.start) x.intervals.push([f.start,at])
+          f.start=0
+        }
+        if (f.start || p.type==='task_complete') f.lastEvent=at
+        if (p.type !== 'token_count') continue
+        const info = e.payload.info, t = info?.total_token_usage
+        if (!t || !Number.isSafeInteger(t.total_tokens) || t.total_tokens === f.prev) continue
+        f.prev = t.total_tokens
+        const u = info.last_token_usage, time = Date.parse(e.timestamp)
+        if (!u || !Number.isFinite(time)) continue
+        const key = new Date(time).toDateString()
+        const d = f.days.get(key) || [0,0,0,0,0]
+        const values = [u.total_tokens,u.input_tokens,u.output_tokens,u.cached_input_tokens || 0]
+        if (!values.every(x=>Number.isSafeInteger(x) && x>=0)) continue
+        values.forEach((x,i)=>d[i]+=x)
+        d[4]+=astraCost(u)
+        if (process.argv.includes('--dashboard')) {
+          f.hours ??= new Map()
+          const h = new Date(time).setMinutes(0,0,0)
+          const bucket=f.hours.get(h)||[0,0,0,0,0,0,0]
+          values.forEach((v,i)=>bucket[i]+=v)
+          bucket[4]+=astraCost(u)
+          bucket[5]+=u.cached_input_tokens*(u.input_tokens>272000?.8:.4)/1e6 || 0
+          bucket[6]+=u.output_tokens*(u.input_tokens>272000?60:40)/1e6
+          f.hours.set(h,bucket)
+        }
+        f.days.set(key,d)
+        f.latest = Math.max(time,f.latest||0)
+      }
+}
+const {createHash}=require('node:crypto')
+function logPaths(){
+  const byName=new Map()
+  for(const folder of ['archived_sessions','sessions']){
+    const dir=path.join(home,folder)
+    if(!fs.existsSync(dir))continue
+    for(const name of fs.readdirSync(dir,{recursive:true})){
+      if(!/\.jsonl(\.zst)?$/.test(name))continue
+      const key=path.basename(name,'.zst')
+      if(!name.endsWith('.zst')||!byName.has(key))byName.set(key,path.join(dir,name))
+    }
+  }
+  return byName.values()
+}
+const archives=new Map()
+async function prepareArchives(){
+  const cacheDir=path.join(process.env.LOCALAPPDATA||__dirname,'DotMonitor','archive-v1')
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone
+  try{fs.mkdirSync(cacheDir,{recursive:true})}catch{}
+  for(const file of logPaths()){
+    if(!file.endsWith('.zst'))continue
+    try{
+      const st=fs.statSync(file)
+      const id=createHash('sha256').update(JSON.stringify([file,st.size,st.mtimeMs,tz])).digest('hex')
+      if(archives.get(file)?.id===id)continue
+      const cache=path.join(cacheDir,id+'.json')
+      try{
+        const obj=JSON.parse(fs.readFileSync(cache,'utf8'),(_,v)=>v?.mapEntries?new Map(v.mapEntries):v?.setEntries?new Set(v.setEntries):v)
+        if(obj.id===id && obj.days instanceof Map){archives.set(file,obj);continue}
+      }catch{}
+      const f={id,tail:'',days:new Map()}
+      const src=fs.createReadStream(file)
+      const z=require('node:zlib').createZstdDecompress({chunkSize:262144})
+      src.on('error',e=>z.destroy(e))
+      for await(const chunk of src.pipe(z))consume(f,chunk)
+      if(f.tail)consume(f,Buffer.from('\n'))
+      for(const x of f.extra?.values()||[])x.files=new Set([...x.files].map(hashFile))
+      archives.set(file,f)
+      try{fs.writeFileSync(cache,JSON.stringify(f,(_,v)=>v instanceof Map?{mapEntries:[...v]}:v instanceof Set?{setEntries:[...v]}:v))}catch{}
+    }catch(e){console.warn('Archive unreadable',e.message)}
+  }
+}
+function hashFile(name){
+  return createHash('sha256').update(name).digest('hex')
+}
+const launched=Date.now()
+function stats(settings,page=0) {
+  const changed=new Set(), ranges=[], now=Date.now(), midnight=new Date().setHours(0,0,0,0)
+  let prompts=0, lines=0, status='ready', recent=0
+  let context
+  const sums = [0,0,0,0,0], today = new Date().toDateString()
+  let latest = 0, skipped = 0
+  const loaded=[]
+  for(const file of logPaths()){
+      const compressed=file.endsWith('.zst')
+      if(compressed&&!process.argv.includes('--dashboard'))continue
+      if(!compressed)try { read(file) } catch { skipped++; continue }
+      const f = compressed?archives.get(file):files.get(file)
+      if(!f){skipped++;continue}
+      if(process.argv.includes('--dashboard')) loaded.push(f)
+      if (f.context && (!context || f.context.at>context.at)) context=f.context
+      if (f.start && now-f.lastEvent<180000) {
+        ranges.push([f.start,now])
+        if (f.lastEvent>recent) { recent=f.lastEvent; status=f.status }
+      }
+      for(const [day,x] of f.extra||[]) {
+        if(settings.period!=='all' && day!==today) continue
+        prompts+=x.prompts
+        lines+=x.lines
+        for(const name of x.files) changed.add(compressed?name:hashFile(name))
+        for(const r of x.intervals) ranges.push(r)
+      }
+      latest = Math.max(latest,f.latest||0)
+      for (const [day,d] of f.days) {
+        if (settings.period === 'all' || day === today) d.forEach((x,i)=>sums[i]+=x)
+      }
+  }
+  if (skipped) console.warn('Unreadable logs:',skipped)
+  const [total,input,output,cached] = sums.map(x=>x.toLocaleString('en-US'))
+  let elapsed=0,end=settings.period==='all'?0:midnight
+  for(const [a,b] of ranges.sort((a,b)=>a[0]-b[0])) {
+    elapsed+=Math.max(0,b-Math.max(end,a))
+    end=Math.max(end,b)
+  }
+  const fmt=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})
+  const period=settings.period==='all'?'logged':'today'
+  const duration=elapsed<3600000?Math.floor(elapsed/60000)+'m':(elapsed/3600000).toFixed(1)+'h'
+  const pages=['$'+sums[4].toFixed(2)+' est. '+period+' | '+fmt(sums[0])+' tokens',
+    changed.size+' files '+period+' | +'+lines.toLocaleString('en-US')+' lines',
+    prompts+' prompts '+period+' | '+duration+' coding']
+  if(settings.showSplit) pages.push(fmt(sums[1])+' input | '+fmt(sums[2])+' output')
+  const activity={type:2,details:pages[page%pages.length],state:context?.label,
+    assets:{large_image:status==='ready' && settings.idleIcon || settings.icon?.replace('{status}',status),large_text:'Codex - '+status},timestamps:{start:Math.floor(launched/1000)}}
+  return {activity,latest:Math.max(latest,recent),cached,pages,loaded,status,skipped}
+}
+function frame(op,data) {
+  const body = Buffer.from(JSON.stringify(data)), h = Buffer.alloc(8)
+  h.writeUInt32LE(op)
+  h.writeUInt32LE(body.length,4)
+  return Buffer.concat([h,body])
+}
+function connect(settings,index=0) {
+  const socket = net.createConnection('\\\\?\\pipe\\discord-ipc-'+index)
+  let pending = Buffer.alloc(0), ready=false, last='', timer, nonce=0
+  let page=0
+  function update() {
+    const {activity,latest} = stats(settings,page++)
+    const value = settings.idleMinutes>0 && Date.now()-latest>settings.idleMinutes*60000 ? null : activity
+    if (JSON.stringify(value)===last) return
+    last = JSON.stringify(value)
+    socket.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:value},nonce:String(++nonce)}))
+    console.log(value || 'Idle. Presence hidden until new usage.')
+  }
+  socket.setTimeout(10000,()=>socket.destroy())
+  socket.on('connect',()=>socket.write(frame(0,{v:1,client_id:settings.applicationId})))
+  socket.on('data',chunk=>{
+    pending = Buffer.concat([pending,chunk])
+    while (pending.length>=8) {
+      const op=pending.readUInt32LE(), end=8+pending.readUInt32LE(4)
+      if (end>8388608) return socket.destroy()
+      if (pending.length<end) break
+      let msg
+      try { msg=JSON.parse(pending.subarray(8,end)) } catch { return socket.destroy() }
+      pending=pending.subarray(end)
+      if (op===3) socket.write(frame(4,msg))
+      if (op===2 || msg.evt==='ERROR') {
+        console.error('Discord:',msg.message || msg.data?.message || 'Disconnected. Check Application ID.')
+        return socket.destroy()
+      }
+      if (msg.evt==='READY' && !ready) {
+        socket.setTimeout(0)
+        ready=true
+        update()
+        timer=setInterval(update,15000)
+      }
+      if (msg.cmd==='SET_ACTIVITY') {
+        console.log('Discord confirmed:',msg.data?.name,msg.data?.type,msg.data?.details,msg.data?.assets?.large_image?.slice(0,12))
+        if(process.argv.includes('--background')) {
+          try { fs.writeFileSync(path.join(__dirname,'../work/status.json'),JSON.stringify({pid:process.pid,confirmed:new Date(),details:msg.data?.details,caption:msg.data?.state,asset:msg.data?.assets?.large_image?.startsWith('mp:')})) } catch {}
+        }
+      }
+    }
+  })
+  socket.on('error',()=>{})
+  socket.on('close',()=>{
+    clearInterval(timer)
+    if (!ready && index<9) return connect(settings,index+1)
+    console.log('Waiting for Discord desktop...')
+    setTimeout(()=>connect(settings),15000)
+  })
+}
+async function main() {
+  const settings = JSON.parse(fs.readFileSync(config,'utf8').replace(/^\uFEFF/,''))
+  const {activity,cached,pages} = stats(settings)
+  console.log(pages)
+  console.log('Codex preview',activity,'\nCached input (local only):',cached)
+  if (process.argv.includes('--preview')) return
+  if (!/^\d{17,20}$/.test(settings.applicationId)) {
+    console.log('Create an app named Codex at https://discord.com/developers/applications')
+    const rl = require('node:readline/promises').createInterface({input:process.stdin,output:process.stdout})
+    const id = (await rl.question('Paste the public Application ID to save and go live (Enter cancels): ')).trim()
+    rl.close()
+    if (!/^\d{17,20}$/.test(id)) return console.log('No valid ID supplied. Nothing shared.')
+    settings.applicationId=id
+    fs.writeFileSync(config,JSON.stringify(settings,null,2))
+  }
+  console.log('Close this window to stop.')
+  connect(settings)
+}
+if (require.main===module) {
+  const run=()=>main().catch(e=>{console.error(e.message);process.exit(1)})
+  if(process.argv.includes('--preview')) run()
+  else {
+    const lock=net.createServer(s=>s.destroy())
+    lock.on('error',e=>{console.error(e.code==='EADDRINUSE'?'Dot is already running.':e.message);process.exit(1)})
+    lock.listen('\\\\.\\pipe\\codex-dot-'+require('./settings.json').applicationId,run)
+    lock.unref()
+  }
+}
+module.exports={stats,connect,frame,astraCost,prepareArchives,hashFile}

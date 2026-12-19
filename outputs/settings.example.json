@@ -1,7 +1,7 @@
 {
   "applicationId": "",
   "period": "today",
-  "icon": "https://raw.githubusercontent.com/pil4code/codex-dot-pixel-art/b61b2ac6054bdfb3eca139d28935f53e4bf6e303/{status}.gif",
+  "icon": "https://raw.githubusercontent.com/pil4code/dot-monitor/main/outputs/{status}.gif",
   "showSplit": true,
   "idleMinutes": 15
 }

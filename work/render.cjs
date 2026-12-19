@@ -1,6 +1,6 @@
 const fs=require('fs'),path=require('path')
 const html=fs.readFileSync('outputs/monitor.html','utf8').replace('update()\n</script>',`
-data=${fs.readFileSync('work/sample.json','utf8')};render()
+data=${JSON.stringify(require('./demo.cjs'))};render()
 for(const n of [7,30,1,0]){
  el('range').querySelector('[value="'+n+'"]').click()
  for(const v of [4,0]){
@@ -16,7 +16,10 @@ for(const n of [7,30,1,0]){
    if(cells.some(c=>c.width!==c.height||c.width!==cells[0].width))throw Error('uneven calendar')
  }
  el('cal').style.width='';fitCalendar()
- el('sync').textContent='Live'
+ for(const v of ['insights','discord','windows','overview'])el('tabs').querySelector('[value="'+v+'"]').click()
+ if(el('hours').querySelectorAll('i').length!==168||!el('headline').textContent)throw Error('panels')
+ el('tabs').querySelector('[value="${process.argv[2]||'overview'}"]').click()
+ el('sync').textContent='Demo'
 </script>`).replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll("data.status+'.gif'","'../outputs/'+data.status+'.gif'")
-fs.writeFileSync('work/test.html',html)
+fs.writeFileSync('work/test.html',html.replaceAll("state+'.gif'","state+'.gif'").replace('el(\'previewPet\').src=state','el(\'previewPet\').src="../outputs/"+state'))
 require('child_process').execFileSync('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--user-data-dir='+path.resolve('work/profile'),'--window-size=1180,1220','--screenshot='+path.resolve('work/view.png'),require('url').pathToFileURL(path.resolve('work/test.html')).href],{windowsHide:true,timeout:20000})

@@ -33,11 +33,18 @@ function consume(f,chunk) {
       const lines = (f.tail + chunk.toString('latin1')).split('\n')
       f.tail = lines.pop()
       for (const line of lines) {
-        if (!/"type":"(event_msg|turn_context)"/.test(line.slice(0,125))) continue
+        if (!/"type":\s*"(event_msg|turn_context|session_meta)"/.test(line.slice(0,125))) continue
         let e
-        try { e = JSON.parse(line) } catch { continue }
+        try { e = JSON.parse(Buffer.from(line,'latin1').toString('utf8')) } catch { continue }
+        if(e.type==='session_meta'){
+          const wd=e.payload.cwd||''
+          f.project=/[\\/]chats[\\/]\d{4}-\d\d-\d\d[\\/]/i.test(wd)?'Standalone chats':path.basename(wd)||'Other'
+          continue
+        }
         if (e.type==='turn_context') {
           const {model,effort}=e.payload
+          f.model=model||'Unknown'
+          f.effort=effort||'Default'
           const at=Date.parse(e.timestamp)
           if (model && model!=='codex-auto-review' && Number.isFinite(at)) {
             const label=model.replace(/^gpt-([\d.]+)/i,'GPT-$1').replace(/-([a-z])/g,(_,c)=>' '+c.toUpperCase())
@@ -65,6 +72,7 @@ function consume(f,chunk) {
           }
         }
         if (['task_complete','turn_aborted'].includes(p.type)) {
+          if(p.type==='task_complete'&&f.model!=='codex-auto-review')f.completed=at
           if (f.start) x.intervals.push([f.start,at])
           f.start=0
         }
@@ -84,11 +92,17 @@ function consume(f,chunk) {
         if (process.argv.includes('--dashboard')) {
           f.hours ??= new Map()
           const h = new Date(time).setMinutes(0,0,0)
-          const bucket=f.hours.get(h)||[0,0,0,0,0,0,0]
+          const bucket=f.hours.get(h)||[0,0,0,0,0,0,0,0]
           values.forEach((v,i)=>bucket[i]+=v)
           bucket[4]+=astraCost(u)
           bucket[5]+=u.cached_input_tokens*(u.input_tokens>272000?.8:.4)/1e6 || 0
           bucket[6]+=u.output_tokens*(u.input_tokens>272000?60:40)/1e6
+          bucket[7]+=(values[3]*(u.input_tokens>272000?15.2:7.6))/1e6
+          f.groups??=new Map()
+          const group=JSON.stringify([h,f.model||'Unknown',f.effort||'Default'])
+          const row=f.groups.get(group)||[0,0]
+          row[0]+=values[0];row[1]+=astraCost(u)
+          f.groups.set(group,row)
           f.hours.set(h,bucket)
         }
         f.days.set(key,d)
@@ -111,7 +125,7 @@ function logPaths(){
 }
 const archives=new Map()
 async function prepareArchives(){
-  const cacheDir=path.join(process.env.LOCALAPPDATA||__dirname,'DotMonitor','archive-v1')
+  const cacheDir=path.join(process.env.LOCALAPPDATA||__dirname,'DotMonitor','archive-v2')
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone
   try{fs.mkdirSync(cacheDir,{recursive:true})}catch{}
   for(const file of logPaths()){
@@ -188,7 +202,7 @@ function stats(settings,page=0) {
   if(settings.showSplit) pages.push(fmt(sums[1])+' input | '+fmt(sums[2])+' output')
   const activity={type:2,details:pages[page%pages.length],state:context?.label,
     assets:{large_image:status==='ready' && settings.idleIcon || settings.icon?.replace('{status}',status),large_text:'Codex - '+status},timestamps:{start:Math.floor(launched/1000)}}
-  return {activity,latest:Math.max(latest,recent),cached,pages,loaded,status,skipped}
+  return {activity,latest:Math.max(latest,recent),cached,pages,loaded,status,skipped,completed:loaded.reduce((a,f)=>Math.max(a,f.completed||0),0)}
 }
 function frame(op,data) {
   const body = Buffer.from(JSON.stringify(data)), h = Buffer.alloc(8)
@@ -196,17 +210,27 @@ function frame(op,data) {
   h.writeUInt32LE(body.length,4)
   return Buffer.concat([h,body])
 }
-function connect(settings,index=0) {
+function connect(settings,index=0,live=null) {
+  if(live?.stopped)return
   const socket = net.createConnection('\\\\?\\pipe\\discord-ipc-'+index)
+  if(live)live.socket=socket
   let pending = Buffer.alloc(0), ready=false, last='', timer, nonce=0
   let page=0
   function update() {
-    const {activity,latest} = stats(settings,page++)
+    const snapshot=live?live.read():stats(settings,page++)
+    let {activity,latest}=snapshot
+    if(live){
+      const {pages,status,model}=snapshot
+      const caption=settings.captions[status]||(settings.showModel?model:undefined)
+      activity={type:2,details:pages[settings.cards[page++%settings.cards.length]],state:caption,
+        assets:{large_image:settings.icon.replace('{status}',status),large_text:'Codex - '+status},
+        timestamps:settings.timer?{start:Math.floor(launched/1000)}:undefined}
+    }
     const value = settings.idleMinutes>0 && Date.now()-latest>settings.idleMinutes*60000 ? null : activity
     if (JSON.stringify(value)===last) return
     last = JSON.stringify(value)
     socket.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:value},nonce:String(++nonce)}))
-    console.log(value || 'Idle. Presence hidden until new usage.')
+    if(!live)console.log(value || 'Idle. Presence hidden until new usage.')
   }
   socket.setTimeout(10000,()=>socket.destroy())
   socket.on('connect',()=>socket.write(frame(0,{v:1,client_id:settings.applicationId})))
@@ -228,9 +252,10 @@ function connect(settings,index=0) {
         socket.setTimeout(0)
         ready=true
         update()
-        timer=setInterval(update,15000)
+        timer=setInterval(update,live?settings.interval*1000:15000)
       }
       if (msg.cmd==='SET_ACTIVITY') {
+        if(live){live.state=msg.data?.details?'Connected':'Hidden while idle';continue}
         console.log('Discord confirmed:',msg.data?.name,msg.data?.type,msg.data?.details,msg.data?.assets?.large_image?.slice(0,12))
         if(process.argv.includes('--background')) {
           try { fs.writeFileSync(path.join(__dirname,'../work/status.json'),JSON.stringify({pid:process.pid,confirmed:new Date(),details:msg.data?.details,caption:msg.data?.state,asset:msg.data?.assets?.large_image?.startsWith('mp:')})) } catch {}
@@ -241,9 +266,12 @@ function connect(settings,index=0) {
   socket.on('error',()=>{})
   socket.on('close',()=>{
     clearInterval(timer)
-    if (!ready && index<9) return connect(settings,index+1)
-    console.log('Waiting for Discord desktop...')
-    setTimeout(()=>connect(settings),15000)
+    if(live?.stopped)return
+    if(live)live.state='Waiting for Discord'
+    if (!ready && index<9) return connect(settings,index+1,live)
+    if(!live)console.log('Waiting for Discord desktop...')
+    const retry=setTimeout(()=>connect(settings),15000)
+    if(live)live.retry=retry
   })
 }
 async function main() {

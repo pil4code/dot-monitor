@@ -3,8 +3,10 @@ process.argv.push('--dashboard')
 const {stats,prepareArchives,hashFile}=require('./presence.cjs')
 const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
+const options=require('./preferences.cjs')
+let prefs=options.load()
 function snapshot(){
-  const {loaded,status,activity,skipped}=stats(require('./settings.json'))
+  const {loaded,status,activity,skipped,completed,pages,latest}=stats({...prefs,period:'today',showSplit:true})
   const now=Date.now(), today=new Date().setHours(0,0,0,0)
   const day=n=>new Date(today).setDate(new Date(today).getDate()+n)
   let first=today
@@ -16,8 +18,14 @@ function snapshot(){
     const from=n?day(1-n):new Date(first).setHours(0,0,0,0), points=[]
     const step=n?1:Math.max(1,Math.ceil((today-from+86400000)/86400000/32))
     for(let t=from;t<day(1);t=n===1?t+3600000:new Date(t).setDate(new Date(t).getDate()+step))
-      points.push({t,v:Array(7).fill(0)})
-    const sums=Array(7).fill(0), files=new Set(), intervals=[]
+      points.push({t,v:Array(8).fill(0)})
+    const sums=Array(8).fill(0), files=new Set(), intervals=[]
+    const projects=new Map(),models=new Map(),efforts=new Map(),hours=Array(168).fill(0)
+    function add(map,key,tokens,cost){
+      const row=map.get(key)||{name:key,tokens:0,cost:0}
+      row.tokens+=tokens;row.cost+=cost;map.set(key,row)
+    }
+    const rank=map=>Array.from(map.values()).sort((a,b)=>b.tokens-a.tokens)
     let prompts=0,lines=0,sessions=0
     for(const f of loaded){
       let used=false
@@ -25,7 +33,14 @@ function snapshot(){
         if(t<from||t>now)continue
         const p=points.findLast(p=>p.t<=t)
         values.forEach((v,i)=>{sums[i]+=v;p.v[i]+=v})
+        add(projects,f.project||'Other',values[0],values[4])
+        const dt=new Date(t)
+        hours[((dt.getDay()+6)%7)*24+dt.getHours()]+=values[0]
         used=true
+      }
+      if(used)for(const [key,[tokens,cost]] of f.groups||[]){
+        const [t,model,effort]=JSON.parse(key)
+        if(t>=from&&t<=now){add(models,model,tokens,cost);add(efforts,effort,tokens,cost)}
       }
       if(used)sessions++
       for(const [date,x] of f.extra||[]){
@@ -40,7 +55,7 @@ function snapshot(){
     for(const [a,b] of intervals.sort((a,b)=>a[0]-b[0])){
       ms+=Math.max(0,b-Math.max(a,end));end=Math.max(end,b)
     }
-    return {points,sums,prompts,lines,sessions,ms,files:files.size,step,from}
+    return {points,sums,prompts,lines,sessions,ms,files:files.size,step,from,projects:rank(projects),models:rank(models),efforts:rank(efforts),hours}
   }
   const daily={}
   for(const f of loaded)for(const [t,v] of f.hours||[]){
@@ -53,30 +68,76 @@ function snapshot(){
     const n=JSON.parse(fs.readFileSync(local('profile-record.json'),'utf8')).longestStreak
     if(Number.isSafeInteger(n)&&n>0)profileBest=n
   }catch{}
-  return {now,status,model:activity.state,skipped,daily,profileBest,0:report(0),1:report(1),7:report(7),30:report(30)}
+  const comparisons=[]
+  const start=new Date(today)
+  start.setDate(1)
+  for(const [name,a,b,c] of [
+    ['Today',today,day(-1),day(1)],
+    ['This week',day(-((new Date(today).getDay()+6)%7)),day(-7-((new Date(today).getDay()+6)%7)),day(7-((new Date(today).getDay()+6)%7))],
+    ['This month',+start,+new Date(start.getFullYear(),start.getMonth()-1,1),+new Date(start.getFullYear(),start.getMonth()+1,1)]
+  ]){
+    const row={name,current:0,previous:0,cost:0,priorCost:0}
+    for(const f of loaded)for(const [t,v] of f.hours||[]){
+      if(t<b||t>now)continue
+      row[t<a?'previous':'current']+=v[0];row[t<a?'priorCost':'cost']+=v[4]
+    }
+    if(name==='This month')row.forecast=row.cost*(c-a)/Math.max(now-a,86400000)
+    comparisons.push(row)
+  }
+  return {now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,prefs,0:report(0),1:report(1),7:report(7),30:report(30)}
 }
 async function test(){
   await prepareArchives()
   const data=snapshot()
   require('assert').strictEqual(Object.values(data.daily).reduce((a,b)=>a+b,0),data[0].sums[0])
+  for(const n of [0,1,7,30]){
+    for(const key of ['projects','models','efforts','hours'])
+      require('assert').strictEqual(data[n][key].reduce((s,x)=>s+(x.tokens??x),0),data[n].sums[0])
+  }
   for(const n of [0,1,7,30])console.log(n,data[n].sums,data[n].prompts)
-  const check=stats({...require('./settings.json'),period:'all'})
+  const check=stats({...prefs,period:'all'})
   require('assert')(check.pages[0].startsWith('$'+data[0].sums[4].toFixed(2)+' ') && !data.skipped)
   fs.writeFileSync(local('../work/sample.json'),JSON.stringify(data))
   process.exit()
 }
-let last=Date.now(),data
+let data,live,reading
+function discord(){
+  if(live){live.stopped=true;clearTimeout(live.retry);live.socket?.destroy();live=null}
+  if(!prefs.enabled)return
+  live={read:()=>data,state:'Connecting'}
+  require('./presence.cjs').connect(prefs,0,live)
+}
+async function refresh(){
+  if(!reading)reading=prepareArchives().then(()=>{
+    const initial=!data
+    data=snapshot()
+    if(initial)discord()
+    console.log(JSON.stringify({today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
+  }).finally(()=>{reading=null})
+  return reading
+}
 const server=http.createServer(async(req,res)=>{
-  if(req.headers.host!==host||req.method!=='GET'||!req.url.startsWith(root)){res.writeHead(404).end();return}
+  if(req.headers.host!==host||!req.url.startsWith(root)){res.writeHead(404).end();return}
   const key=req.url.slice(root.length)
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   res.setHeader('Referrer-Policy','no-referrer')
-  last=Date.now()
+  if(req.method==='POST'&&key==='preferences'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
+    try{
+      let raw=''
+      req.setEncoding('utf8')
+      for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Settings too large')}
+      await refresh()
+      prefs=options.save(JSON.parse(raw));data.prefs=prefs;discord()
+      res.end(JSON.stringify(prefs))
+    }catch(e){res.writeHead(400).end(e.message)}
+    return
+  }
+  if(req.method!=='GET'){res.writeHead(405).end();return}
   try{
     if(key==='data'){
-      if(!data||last-data.now>10000){await prepareArchives();data=snapshot()}
-      res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))
+      if(!data||Date.now()-data.now>10000)await refresh()
+      res.setHeader('Content-Type','application/json');res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
     }else if(['','working.gif','thinking.gif','ready.gif'].includes(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))
@@ -88,6 +149,8 @@ if(process.argv.includes('--test'))test()
 else server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port
   console.log('http://'+host+root)
+  const poll=()=>refresh().catch(e=>console.error(e.message))
+  poll();setInterval(poll,8000)
   const parent=process.ppid
   setInterval(()=>{try{process.kill(parent,0)}catch{process.exit()}},15000)
 })

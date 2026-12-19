@@ -45,10 +45,44 @@ footer{margin:18px 0;flex-wrap:wrap}details{color:#a3a4b7;font-size:12px;line-he
 #streaks b{display:block;font-size:19px;font-weight:600;margin-top:3px}#streaks div:first-child b{color:#96efd8}
 #tip{position:fixed;background:#080911;color:white;padding:9px 13px;border:1px solid #53546b;border-radius:10px;pointer-events:none;z-index:5;font-size:13px;box-shadow:0 6px 20px #0006}
 @media(max-width:650px){#streaks{grid-template-columns:1fr 1fr}}
+:root{--accent:#b19aff;--base:#0c0d13;--panel:#161720;--edge:#2a2b38;--ink:#f3f3fa;--muted:#aaaabe}
+body{background:var(--base);color:var(--ink)}
+body[data-theme=Forest]{--base:#0a1514;--panel:#132421;--edge:#25403b}
+body[data-theme=Plum]{--base:#190f1c;--panel:#291a30;--edge:#43284b}
+body[data-theme=Daylight]{--base:#eeeef6;--panel:white;--edge:#dcdce9;--ink:#212236;--muted:#575974}
+section:not(.pet),.tile,.switch{background:var(--panel);border-color:var(--edge)}
+.pet{color:white}small,.dim,footer,details,.tile .row,.line span,button,.bar span,#cal small{color:var(--muted)}
+button:hover,#legend,.cost,#streaks div:first-child b,.number{color:var(--accent)}
+button.active{background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--ink)}
+.tile svg{stroke:var(--accent)}.bar i{background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent),#302961 47%))}
+.tabs{border-bottom:1px solid var(--edge);margin:0 0 17px;gap:20px;overflow:auto}
+.tabs button{font-size:14px;border-radius:0;padding:0 1px 12px;white-space:nowrap}
+.tabs .active{border-bottom:2px solid var(--accent);background:none}
+[hidden]{display:none!important}.stack{display:grid;gap:16px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--edge)}
+input,select{font:inherit;background:var(--base);color:var(--ink);border:1px solid var(--edge);padding:8px 10px;border-radius:8px;max-width:60%;accent-color:var(--accent)}
+input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:70px;height:33px}
+.primary{background:var(--accent);color:#101021;font-weight:600;padding:10px 18px}.primary:hover{color:#101021;filter:brightness(1.1)}
+.number{font-size:24px;letter-spacing:-.6px;display:block;margin:5px 0}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fine{font-size:13px;color:var(--muted);line-height:1.55;margin:10px 0}
+.ranking{max-height:315px;overflow:auto;padding-right:8px}
+.rank{padding:10px 0;font-size:13px}.rank span{overflow-wrap:anywhere}.rank b{white-space:nowrap;font-weight:500}
+.rank i{display:block;margin-top:7px;background:var(--accent);height:5px;border-radius:6px}
+#hours{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr));gap:4px;align-items:center;margin:14px 0}
+#hours i{height:17px;border-radius:4px;background:var(--accent);cursor:crosshair}
+.preview{background:#232429;color:white;border-radius:15px;padding:16px;line-height:1.65;overflow-wrap:anywhere}
+.preview img{width:31%;max-width:122px;border-radius:12px}.preview .row{justify-content:start;margin-top:10px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.duo>section{min-width:0}.duo .stack{min-width:0}
+#saveMsg{color:var(--accent)}.settingsBar{margin:18px 0}
+@media(max-width:840px){.duo{grid-template-columns:1fr}.four{grid-template-columns:1fr 1fr}}
 </style>
 <main>
 <header><nav><img class="logo" src="ready.gif" alt=""><h1>Dot Monitor</h1></nav>
 <nav><div class="live" id="sync">Reading logs…</div><div class="switch" id="range"><button value="1">Today</button><button value="7">7 days</button><button value="30">30 days</button><button class="active" value="0">All time</button></div></nav></header>
+<nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
+<div id="overview">
 <div class="grid">
 <section><div class="row"><h2 id="title">Token usage</h2><div class="switch" id="measure"><button class="active" value="0">Tokens</button><button value="4">Est. cost</button></div></div>
 <div class="metric" id="total">—</div><div id="legend">Loading local history…</div><div id="chart"></div></section>
@@ -65,6 +99,46 @@ footer{margin:18px 0;flex-wrap:wrap}details{color:#a3a4b7;font-size:12px;line-he
 <section><div class="row"><h2>Token mix</h2><small id="rate"></small></div><div class="meter" id="meter"></div><div id="mix"></div></section>
 <section class="money"><div class="row"><h2>Estimated API cost</h2><div class="cost" id="price">—</div></div><div id="costs" style="margin-top:10px"></div></section>
 </div>
+</div>
+<div id="insights" class="stack" hidden>
+<div id="figures" class="four"></div>
+<div class="duo">
+<section><div class="row"><h2>Usage breakdown</h2><select id="group"><option value="projects">Projects</option><option value="models">Models</option><option value="efforts">Reasoning effort</option></select></div><p class="fine">Tokens and estimated API cost for the selected range</p><div class="ranking" id="ranking"></div></section>
+<section><h2>Calendar comparisons</h2><div class="fine">Period to date vs. the previous full period</div><div id="compare"></div><small>Weeks start on Monday. Missing local history can affect comparisons.</small></section>
+</div>
+<section><div class="row"><h2>Activity by hour</h2><small id="hourHint"></small></div><div id="hours"></div><small>Local time · brighter squares mean more tokens in the selected range</small></section>
+<section><h2>Achievements</h2><div class="fine">Personal milestones across all local history</div><div class="four" id="awards"></div></section>
+<small>Project names use the session’s working folder. Matching folder names are grouped. Forecast uses this month’s daily pace. Cache savings compare cached reads with standard uncached input.</small>
+</div>
+<div id="discord" class="duo" hidden>
+<section><h2>Discord Rich Presence</h2>
+<label class="field">Share activity<input id="enabled" type="checkbox"></label>
+<label class="field">Public application ID<input id="applicationId" placeholder="17–20 digits" maxlength="20"></label>
+<label class="field">Rotate every (seconds)<input id="interval" type="number" min="15" max="300"></label>
+<label class="field">Hide after idle minutes (0 = never)<input id="idleMinutes" type="number" min="0" max="240"></label>
+<label class="field">Show session timer<input id="timer" type="checkbox"></label>
+<label class="field">Model and reasoning by default<input id="showModel" type="checkbox"></label>
+<p class="fine">Choose at least one daily card</p><div id="cards"></div>
+</section>
+<div class="stack"><section><div class="row"><h2>Live preview</h2><small id="connection"></small></div><p class="fine">Try a state without publishing it.</p>
+<div class="preview">Listening to Codex<div class="row"><img id="previewPet" alt="Dot"><div><b id="headline"></b><div id="subtitle"></div><div id="action"></div><div style="color:#72e59e" id="clock"></div></div></div></div>
+<div class="row"><select id="state"><option value="">Follow Codex</option><option>working</option><option>thinking</option><option>ready</option></select><button id="next">Next card →</button></div></section>
+<section><h2>Custom captions</h2><p class="fine">A caption replaces the model line for that state. Only selected stats and display text go to Discord.</p>
+<label class="field">Working<input id="working" maxlength="90"></label><label class="field">Thinking<input id="thinking" maxlength="90"></label><label class="field">Ready<input id="ready" maxlength="90"></label></section></div>
+</div>
+<div id="windows" class="duo" hidden>
+<section><h2>Appearance</h2>
+<label class="field">Theme<select id="theme"><option>Midnight</option><option>Forest</option><option>Plum</option><option>Daylight</option></select></label>
+<label class="field">Accent<input type="color" id="accent"></label>
+<p class="fine">Changes preview immediately. Save to keep them.</p></section>
+<section><h2>Windows</h2>
+<label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
+<label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
+<label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
+<label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
+<div class="row"><small id="version">Dot Monitor 1.0.0</small><button id="checkUpdate">Check now</button></div>
+<p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p></section></div>
+<div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
 <footer><span id="foot">Local Codex history</span><span id="date"></span></footer>
 <details><summary>How these numbers are calculated</summary>
 All time includes regular and compressed Codex logs on this PC, including archived sessions and automatic reviews. Local counts can differ from the account dashboard. Days follow your local clock. Coding time combines overlapping task intervals. File and added line counts come from completed Codex file edits. Cached input is included in total input. The model shown is the most recent logged model excluding automatic reviews.
@@ -176,8 +250,105 @@ function calendar(){
 }
 el('year').onchange=calendar
 window.addEventListener('scroll',()=>el('tip').hidden=true,true)
+let initialized=false,card=0,started=Date.now(),rotation=started
+const labels=['Cost & tokens','Files & lines','Prompts & coding time','Input & output']
+el('cards').innerHTML=labels.map((n,i)=>'<label class="field">'+n+'<input type="checkbox" id="card'+i+'"></label>').join('')
+function selected(){return [0,1,2,3].filter(i=>el('card'+i).checked)}
+function preview(){
+ if(!initialized)return
+ const state=el('state').value||data.status,ids=selected()
+ el('headline').textContent=data.pages[ids[card%ids.length]]||'Select a card'
+ el('subtitle').textContent=el(state).value.trim()||(el('showModel').checked?data.model:'')
+ el('action').textContent='Codex - '+state
+ if(el('previewPet').getAttribute('src')!==state+'.gif')el('previewPet').src=state+'.gif'
+ el('clock').textContent=el('timer').checked?'♫ '+new Date(Date.now()-started).toISOString().slice(11,19):''
+ el('connection').textContent=data.discord||'Off'
+}
+function cycle(){card++;rotation=Date.now();preview()}
+el('next').onclick=cycle
+setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
+const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','interval','idleMinutes','theme','accent'],states=['working','thinking','ready']
+function theme(){
+ document.body.dataset.theme=el('theme').value
+ document.documentElement.style.setProperty('--accent',el('accent').value)
+}
+function init(){
+ const p=data.prefs
+ for(const k of checks)el(k).checked=p[k]
+ for(const k of fields)el(k).value=p[k]
+ for(const k of states)el(k).value=p.captions[k]
+ labels.forEach((_,i)=>el('card'+i).checked=p.cards.includes(i))
+ initialized=true;el('save').disabled=false;theme()
+}
+el('discord').oninput=preview
+el('windows').oninput=theme
+el('theme').onchange=()=>{el('accent').value={Forest:'#66dbbd',Plum:'#ed99d6',Midnight:'#b19aff',Daylight:'#634ab8'}[el('theme').value];theme()}
+const native=window.chrome?.webview
+native?.addEventListener('message',e=>{
+ if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
+ else el('version').textContent=e.data
+})
+native?.postMessage('startup?')
+el('checkUpdate').onclick=()=>{el('version').textContent='Checking…';native?.postMessage('update')}
+el('save').onclick=async()=>{
+ const p={cards:selected(),captions:{}}
+ for(const k of checks)p[k]=el(k).checked
+ for(const k of fields)p[k]=el(k).type==='number'?+el(k).value:el(k).value
+ for(const k of states)p.captions[k]=el(k).value
+ el('save').disabled=true
+ try{
+  const res=await fetch('preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
+  if(!res.ok)throw Error(await res.text())
+  data.prefs=await res.json()
+  if(!el('startup').disabled)native?.postMessage('startup:'+(el('startup').checked?'1':'0'))
+  el('saveMsg').textContent='Settings saved';init()
+ }catch(e){el('saveMsg').textContent=e.message}
+ finally{el('save').disabled=false}
+}
+el('tabs').onclick=e=>{
+ if(e.target.tagName!=='BUTTON')return
+ const view=e.target.value
+ for(const b of el('tabs').children){el(b.value).hidden=b.value!==view;b.classList.toggle('active',b.value===view)}
+ el('saveBar').hidden=!['discord','windows'].includes(view)
+ el('range').hidden=!el('saveBar').hidden;el('saveMsg').textContent=''
+ if(view==='overview')fitCalendar()
+ preview()
+}
+function insights(){
+ const r=data[days],a=data[0],s=r.sums,dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
+ const compact=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})
+ const peak=Math.max(...r.hours),index=r.hours.indexOf(peak)
+ const hour=i=>dow[Math.floor(i/24)]+' '+String(i%24).padStart(2,'0')+':00'
+ const tiles=(id,rows)=>el(id).innerHTML=rows.map(([k,v])=>'<div class="tile"><small>'+k+'</small><strong class="number">'+v+'</strong></div>').join('')
+ tiles('figures',[['Sessions',fmt(r.sessions)],['Busiest hour',peak?hour(index):'—'],['Est. cache savings',money(s[7])],['Month forecast',money(data.comparisons[2].forecast)]])
+ const groups=r[el('group').value]
+ el('ranking').replaceChildren()
+ for(const row of groups){
+   const div=document.createElement('div');div.className='rank'
+   div.innerHTML='<div class="row"><span></span><b>'+compact(row.tokens)+' · '+money(row.cost)+'</b></div><i></i>'
+   div.querySelector('span').textContent=row.name
+   div.querySelector('i').style.width=Math.max(1,100*row.tokens/groups[0].tokens)+'%'
+   el('ranking').append(div)
+ }
+ if(!groups.length)el('ranking').textContent='No recorded activity'
+ el('compare').innerHTML=data.comparisons.map(c=>'<div class="rank"><div class="row"><b>'+c.name+'</b><span>'+compact(c.current)+' · '+money(c.cost)+'</span></div><div class="row"><small>Previous '+compact(c.previous)+' · '+money(c.priorCost)+'</small><small>'+(c.previous?((c.current/c.previous-1)*100).toFixed(1)+'% tokens':'No baseline')+'</small></div></div>').join('')
+ el('hours').innerHTML='<small></small>'+Array.from({length:24},(_,i)=>'<small>'+(i%3?'':i)+'</small>').join('')
+ const hint=()=>el('hourHint').textContent=peak?'Peak · '+hour(index)+' · '+fmt(peak)+' tokens':'No usage'
+ hint()
+ r.hours.forEach((n,i)=>{
+   if(i%24===0){const l=document.createElement('small');l.textContent=dow[i/24];el('hours').append(l)}
+   const cell=document.createElement('i');cell.style.opacity=n?.25+.75*Math.sqrt(n/peak):.09
+   cell.title=hour(i)+' · '+fmt(n)+' tokens'
+   cell.onmouseenter=()=>el('hourHint').textContent=cell.title;cell.onmouseleave=hint;el('hours').append(cell)
+ })
+ const longest=streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest
+ tiles('awards',[['Hello World',a.prompts>0],['Token Millionaire',a.sums[0]>=1e6],['Night Owl',a.hours.some((v,i)=>v&&i%24<5)],['On Fire',longest>=7],['Token Billionaire',a.sums[0]>=1e9],['Unstoppable',longest>=30],['100 prompts',a.prompts>=100],['10K lines',a.lines>=10000]].map(([k,v])=>[k,v?'✓ Earned':'Locked']))
+}
+el('group').onchange=insights
 function render(){
  if(!data)return
+ if(!initialized)init()
+ insights();preview()
  calendar()
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt
  el('title').textContent=(usd?'Estimated API cost':'Token usage')+(days?'':' · All time (local)')

@@ -4,6 +4,10 @@
 !/LICENSE
 !/AGENTS.md
 !/build.ps1
+!/setup.iss
+!/package.ps1
+!/ROADMAP.md
+!/.github/
 !/outputs/
 /outputs/*
 !/outputs/*.cjs
@@ -19,3 +23,5 @@
 !/work/dot.py
 !/work/check.cjs
 !/work/render.cjs
+!/work/demo.cjs
+!/work/test-app.cjs

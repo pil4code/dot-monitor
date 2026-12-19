@@ -4,18 +4,106 @@ using System.IO;
 using System.Drawing;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using System.Web.Script.Serialization;
+using System.Collections.Generic;
+using System.Threading;
+using System.Net;
+using System.Security.Cryptography;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
+ const string VersionText="1.0.0";
+ NotifyIcon tray=new NotifyIcon();
+ ContextMenuStrip menu=new ContextMenuStrip();
+ bool stay=true,quit=false,checking=false;
+ DateTime nextCheck=DateTime.MinValue;
+ long completed=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+ static Mutex guard;
+ static EventWaitHandle wake;
+ System.Windows.Forms.Timer wakeTimer=new System.Windows.Forms.Timer();
+ bool silent=Array.IndexOf(Environment.GetCommandLineArgs(),"--tray")>=0;
  WebView2 web=new WebView2();
  [STAThread] static void Main(){
+  if(Array.IndexOf(Environment.GetCommandLineArgs(),"--remove-startup")>=0){
+   using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
+    if(key!=null&&(string)key.GetValue("Dot Monitor")=="\""+Application.ExecutablePath+"\" --tray")key.DeleteValue("Dot Monitor",false);
+   }
+   return;
+  }
+  bool first;
+  guard=new Mutex(true,@"Local\Pil4code.DotMonitor.Instance",out first);
+  wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Pil4code.DotMonitor.Show");
+  if(!first){wake.Set();return;}
   SetCurrentProcessExplicitAppUserModelID("Pil4code.DotMonitor");
   SetProcessDPIAware();
   Application.EnableVisualStyles();
-  Application.Run(new MonitorForm());
+  Application.Run(new MonitorForm());GC.KeepAlive(guard);
+ }
+ void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
+ void Say(string s){if(web.CoreWebView2!=null)web.CoreWebView2.PostWebMessageAsString(s);}
+ void Settings(string msg){
+  if(msg=="update"){CheckUpdate(true);return;}
+  try{
+   using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
+    var cmd="\""+Application.ExecutablePath+"\" --tray";
+    if(msg=="startup:1")key.SetValue("Dot Monitor",cmd);
+    if(msg=="startup:0" && (string)key.GetValue("Dot Monitor")==cmd)key.DeleteValue("Dot Monitor",false);
+    Say("startup:"+((string)key.GetValue("Dot Monitor")==cmd?"1":"0"));
+   }
+  }catch(Exception ex){MessageBox.Show(ex.Message,"Startup setting");}
+ }
+ async void CheckUpdate(bool manual){
+  if(checking)return;
+  checking=true;nextCheck=DateTime.UtcNow.AddDays(1);
+  try{
+   using(var client=new WebClient()){
+    client.Headers["User-Agent"]="DotMonitor/"+VersionText;
+    var json=await client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/dot-monitor/releases/latest");
+    dynamic release=new JavaScriptSerializer().DeserializeObject(json);
+    string tag=release["tag_name"];
+    if(new Version(tag.TrimStart('v'))<=new Version(VersionText)){Say("Up to date · "+VersionText);return;}
+    Say("Available · "+tag);
+    if(!manual&&!Visible){tray.ShowBalloonTip(5000,"Dot Monitor "+tag,"Open Settings to install the update.",ToolTipIcon.Info);return;}
+    foreach(dynamic asset in release["assets"]){
+     string name=asset["name"];
+     if(name!="DotMonitor-Setup.exe")continue;
+     string url=asset["browser_download_url"],digest=asset["digest"];
+     if(url!="https://github.com/pil4code/dot-monitor/releases/download/"+tag+"/"+name||digest==null||!digest.StartsWith("sha256:"))throw new Exception();
+     if(MessageBox.Show("Download and install "+tag+" from pil4code/dot-monitor on GitHub? Dot Monitor will close.","Dot Monitor update",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+     string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","Updates",Guid.NewGuid().ToString("N"));
+     Directory.CreateDirectory(dir);
+     string target=Path.Combine(dir,name);
+     await client.DownloadFileTaskAsync(url,target);
+     using(var stream=File.OpenRead(target))using(var sha=SHA256.Create()){
+       if("sha256:"+BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!=digest)throw new Exception();
+     }
+     Process.Start(target);quit=true;Close();return;
+    }
+    Say("No Windows installer available");
+   }
+  }catch{Say("Update unavailable or verification failed");}
+  finally{checking=false;}
+ }
+ async void Watch(){
+  try{
+   while(!IsDisposed){
+    string line=await worker.StandardOutput.ReadLineAsync();if(line==null)break;
+    var d=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line);
+    stay=(bool)d["tray"];
+    menu.Items[0].Text="Today · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
+    menu.Items[1].Text=String.Format("{0} prompts  ·  USD {1:F2} est.",d["prompts"],Convert.ToDouble(d["price"]));
+    menu.Items[2].Text="Discord · "+d["discord"];
+    tray.Text="Dot Monitor · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
+    long end=Convert.ToInt64(d["completed"]);
+    if((bool)d["notify"]&&end>completed)tray.ShowBalloonTip(4000,"Codex finished","A task is complete.",ToolTipIcon.Info);
+    completed=Math.Max(completed,end);
+    if((bool)d["updates"]&&DateTime.UtcNow>=nextCheck)CheckUpdate(false);
+   }
+  }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}
  }
  MonitorForm(){
   Text="Dot Monitor"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -26,24 +114,38 @@ class MonitorForm:Form {
   Size=new Size(Math.Min(area.Width,(int)(1190*scale)),Math.Min(area.Height,(int)(910*scale)));
   MinimumSize=new Size(480,440);
   web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
+  tray.Icon=Icon;tray.Text="Dot Monitor";tray.ContextMenuStrip=menu;
+  foreach(string s in new[]{"Reading history…","Today","Discord"})menu.Items.Add(s).Enabled=false;
+  menu.Items.Add(new ToolStripSeparator());
+  menu.Items.Add("Open Dot Monitor",null,delegate{Restore();});
+  menu.Items.Add("Check for updates",null,delegate{Restore();CheckUpdate(true);});
+  menu.Items.Add("Exit",null,delegate{quit=true;Close();});
+  tray.DoubleClick+=delegate{Restore();};tray.Visible=true;
+  wakeTimer.Interval=500;wakeTimer.Tick+=delegate{if(wake.WaitOne(0))Restore();};wakeTimer.Start();
+  if(silent){WindowState=FormWindowState.Minimized;ShowInTaskbar=false;}
+  Shown+=delegate{if(silent){Hide();ShowInTaskbar=true;}};
   Shown+=LoadMonitor;
-  FormClosed+=delegate {try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
+  FormClosing+=(s,e)=>{if(stay&&!quit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
+  FormClosed+=delegate {tray.Dispose();wakeTimer.Dispose();try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
  }
  async void LoadMonitor(object sender,EventArgs args){
   try{
    var root=AppDomain.CurrentDomain.BaseDirectory;
    var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
    var node=Path.Combine(local,@"pi-node\current\node.exe");
+   if(File.Exists(Path.Combine(root,"node.exe")))node=Path.Combine(root,"node.exe");
    var start=new ProcessStartInfo(File.Exists(node)?node:"node.exe","monitor.cjs");
    start.WorkingDirectory=root;start.CreateNoWindow=true;start.UseShellExecute=false;start.RedirectStandardOutput=true;
    worker=Process.Start(start);
    var url=await worker.StandardOutput.ReadLineAsync();
+   Watch();
    if(url==null||!url.StartsWith("http://127.0.0.1:"))throw new Exception("The local usage service could not start.");
    var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(local,"DotMonitor","WebView"));
    await web.EnsureCoreWebView2Async(env);
    web.CoreWebView2.DocumentTitleChanged+=delegate {Text=web.CoreWebView2.DocumentTitle;};
    web.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri!=url)e.Cancel=true;};
+   web.CoreWebView2.WebMessageReceived+=(s,e)=>{if(e.Source==url)Settings(e.TryGetWebMessageAsString());};
    web.CoreWebView2.Navigate(url);
-  }catch(Exception ex){MessageBox.Show(ex.Message,"Dot Monitor");Close();}
+  }catch(Exception ex){MessageBox.Show(ex.Message,"Dot Monitor");quit=true;Close();}
  }
 }

@@ -18,6 +18,6 @@ try {
     }
   } finally { $zip.Dispose() }
   if (!(Test-Path outputs\settings.json)) { Copy-Item outputs\settings.example.json outputs\settings.json }
-  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 '/out:outputs\Dot Monitor.exe' /win32icon:outputs\Dot.ico /r:outputs\Microsoft.Web.WebView2.Core.dll /r:outputs\Microsoft.Web.WebView2.WinForms.dll work\DotMonitor.cs
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 '/out:outputs\Dot Monitor.exe' /win32icon:outputs\Dot.ico /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:outputs\Microsoft.Web.WebView2.Core.dll /r:outputs\Microsoft.Web.WebView2.WinForms.dll work\DotMonitor.cs
   if ($LASTEXITCODE) { throw 'Dot Monitor build failed' }
 } finally { Pop-Location }

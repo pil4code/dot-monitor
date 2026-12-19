@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.0.0";
+ const string VersionText="1.0.1";
  NotifyIcon tray=new NotifyIcon();
  ContextMenuStrip menu=new ContextMenuStrip();
  bool stay=true,quit=false,checking=false;
@@ -28,6 +28,7 @@ class MonitorForm:Form {
  bool silent=Array.IndexOf(Environment.GetCommandLineArgs(),"--tray")>=0;
  WebView2 web=new WebView2();
  [STAThread] static void Main(){
+  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   if(Array.IndexOf(Environment.GetCommandLineArgs(),"--remove-startup")>=0){
    using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
     if(key!=null&&(string)key.GetValue("Dot Monitor")=="\""+Application.ExecutablePath+"\" --tray")key.DeleteValue("Dot Monitor",false);

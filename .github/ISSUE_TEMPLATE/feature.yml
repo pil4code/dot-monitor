@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a new feature or improvement
+title: "[Idea] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: How would it fit into your workflow?
+      description: Tell us what should stay local and what you would want to share.

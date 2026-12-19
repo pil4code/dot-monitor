@@ -1,29 +1,59 @@
 # Dot Monitor
 
-![Dot working](outputs/working.gif) ![Dot thinking](outputs/thinking.gif) ![Dot resting](outputs/ready.gif)
+![Windows build](https://github.com/pil4code/dot-monitor/actions/workflows/windows.yml/badge.svg)
+[![Latest release](https://img.shields.io/github/v/release/pil4code/dot-monitor)](https://github.com/pil4code/dot-monitor/releases/latest)
 
-A Windows desktop dashboard and optional Discord Rich Presence companion for Codex. Track token volume, estimated API cost, coding time, edits, daily activity and streaks. Dot changes animation as you work.
+See where your Codex tokens go. Dot Monitor reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
+
+**[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/DotMonitor-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
+
+![Dot Monitor overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/overview.png)
+
+## Install
+
+1. Download the installer above. It includes Node.js and installs for your Windows account. The installer is unsigned. A SHA-256 checksum is available on the release page.
+2. Run setup and open Dot Monitor. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
+3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click Dot in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
+
+## Explore
+
+| [Insights](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/insights.png) | [Discord](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/discord.png) |
+| --- | --- |
+| ![Insights preview](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/insights.png) | ![Discord preview](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/discord.png) |
+| Compare projects, models, reasoning levels and hourly activity. See your busiest day, unlocked milestones and estimated cache savings. | Choose cards and captions, preview each state, set a rotation interval and hide activity when idle. |
+
+Screenshots use synthetic data. Calendar comparisons show the current partial day, week or month against the previous full period. The monthly projection extrapolates from the current month’s pace. Folder names are grouped locally. Identical folder names share one row.
+
+## Share with Discord
+
+Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Dot Monitor open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
+
+| Working | Thinking | Ready |
+| --- | --- | --- |
+| ![Dot working](outputs/working.gif) | ![Dot thinking](outputs/thinking.gif) | ![Dot resting](outputs/ready.gif) |
 
 This independent community project has no affiliation with OpenAI or Discord.
 
-## Run on Windows x64
+## Build from source
 
 1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex needs to have run locally for activity to appear.
 2. [Download the source ZIP](https://github.com/pil4code/dot-monitor/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Dot Monitor before rebuilding.
 3. Open **outputs/Dot Monitor.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
 
-For optional Discord sharing, start Discord desktop and run **outputs/Start.cmd**. Supply a public Discord Application ID from the [Developer Portal](https://discord.com/developers/applications). Never enter a secret. To run silently at sign-in after setup, put a shortcut to node.exe in your Windows Startup folder with the absolute path to presence.cjs in quotes followed by --background as its arguments.
+To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'path\to\ISCC.exe'`. The script expects a Windows Node distribution with its LICENSE next to node.exe.
 
 ## Data and privacy
 
-The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches archive summaries under LocalAppData/DotMonitor. The calendar uses local dates. Account totals can differ. An optional ignored outputs/profile-record.json accepts a numeric longestStreak field for a manually saved profile record.
+The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches archive summaries, including folder labels, under LocalAppData/DotMonitor. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
+
+Discord sharing is off on new installs. Project names, prompts and source code stay local. Automatic update checks contact GitHub for release metadata and can be disabled. Installing an update requires approval and a matching GitHub asset checksum. Settings stay beside the executable. Uninstalling may leave settings and local caches on disk.
 
 Costs use [GPT-6.3 Astra standard API rates](https://developers.openai.com/api/docs/models/gpt-6.3-astra) across all models as an estimate. They do not reflect subscription charges. Discord receives rotating aggregate usage stats, the model, reasoning effort, status, timer and public animation URLs when the helper runs. Keep your settings.json private.
 
 ## Development
 
 - Run `node work/check.cjs` for pricing and simulated Discord checks.
-- Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed to preview it locally.
+- Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview.
 - Regenerate artwork with `python work/dot.py` from the repository root with Pillow installed.
 
 ## License and artwork

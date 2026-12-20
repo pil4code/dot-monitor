@@ -101,6 +101,8 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 </div>
 </div>
 <div id="insights" class="stack" hidden>
+<section><h3>Codex limits · live</h3><div class="duo" id="limits"></div>
+<small>Estimated from logged percentage changes in each window. Needs 5 minutes of history and a reading within 30 minutes. Pace can change.</small></section>
 <div id="figures" class="four"></div>
 <div class="duo">
 <section><div class="row"><h2>Usage breakdown</h2><select id="group"><option value="projects">Projects</option><option value="models">Models</option><option value="efforts">Reasoning effort</option></select></div><p class="fine">Tokens and estimated API cost for the selected range</p><div class="ranking" id="ranking"></div></section>
@@ -351,6 +353,15 @@ el('group').onchange=insights
 function render(){
  if(!data)return
  if(!initialized)init()
+ const stamp=t=>new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})
+ el('limits').replaceChildren(...(data.limits||[]).map(w=>{
+   const box=document.createElement('div')
+   box.className='tile'
+   const note=w.used>=100?'Limit reached':!w.eta?'Waiting for fresh usage':w.eta<=data.now?'Estimate expired':w.eta>=w.reset?'On track until reset':'May reach limit '+stamp(w.eta)
+   box.innerHTML='<small>'+w.slot.toUpperCase()+' · '+w.used+'% used</small><progress style="display:block;width:100%;accent-color:var(--accent)" max="100" value="'+w.used+'"></progress><strong>'+note+'</strong><p>Reset '+stamp(w.reset)+' · Read '+stamp(w.at)+'</p>'
+   return box
+ }))
+ if(!el('limits').children.length)el('limits').textContent='No active limit readings in local sessions.'
  insights();preview()
  calendar()
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt

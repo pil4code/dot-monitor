@@ -5,6 +5,21 @@ const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
 const options=require('./preferences.cjs')
 let prefs=options.load()
+function forecast(files,now){
+  const result=[]
+  for(const slot of ['primary','secondary']){
+    const windows=files.map(f=>f.windows?.[slot]).filter(w=>w && w.reset>now && w.last.at<=now)
+    const w=windows.sort((a,b)=>b.last.at-a.last.at)[0]
+    if(!w)continue
+    const {last,reset}=w
+    const first=windows.filter(x=>x.reset===reset).map(x=>x.first).sort((a,b)=>a.at-b.at)[0]
+    const elapsed=last.at-first.at, delta=last.used-first.used
+    const eta=elapsed>=300000 && delta>0 && last.used<100 && now-last.at<=1800000
+      ?last.at+elapsed*(100-last.used)/delta:null
+    result.push({slot,reset,...last,eta})
+  }
+  return result
+}
 function snapshot(){
   const {loaded,status,activity,skipped,completed,pages,latest}=stats({...prefs,period:'today',showSplit:true})
   const now=Date.now(), today=new Date().setHours(0,0,0,0)
@@ -84,7 +99,7 @@ function snapshot(){
     if(name==='This month')row.forecast=row.cost*(c-a)/Math.max(now-a,86400000)
     comparisons.push(row)
   }
-  return {now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,prefs,0:report(0),1:report(1),7:report(7),30:report(30)}
+  return {limits:forecast([...loaded],now),now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,prefs,0:report(0),1:report(1),7:report(7),30:report(30)}
 }
 async function test(){
   await prepareArchives()

@@ -78,6 +78,19 @@ function consume(f,chunk) {
         }
         if (f.start || p.type==='task_complete') f.lastEvent=at
         if (p.type !== 'token_count') continue
+        // Keep only numeric samples from active Codex windows, even on duplicate totals.
+        const limits=p.rate_limits
+        if(!f.id && (!limits?.limit_id || limits.limit_id==='codex')){
+          for(const slot of ['primary','secondary']){
+            const w=limits?.[slot], reset=w?.resets_at*1000
+            if(!(reset>Date.now() && reset>at && Number.isFinite(w.used_percent) && w.used_percent>=0))continue
+            f.windows??={}
+            const old=f.windows[slot], last={at,used:w.used_percent}
+            if(old && old.last.at>at)continue
+            const first=old?.reset===reset && old.last.used<=last.used?old.first:last
+            f.windows[slot]={first,last,reset}
+          }
+        }
         const info = e.payload.info, t = info?.total_token_usage
         if (!t || !Number.isSafeInteger(t.total_tokens) || t.total_tokens === f.prev) continue
         f.prev = t.total_tokens

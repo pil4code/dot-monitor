@@ -16,7 +16,37 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.0.1";
+ const string VersionText="1.1.0";
+ ToolStripDropDown summary=new ToolStripDropDown();
+ Label heading=new Label(),usage=new Label(),details=new Label(),connection=new Label();
+ void SetupSummary(float scale){
+  var box=new Panel{Size=new Size(330,206),BackColor=Color.FromArgb(24,24,38),ForeColor=Color.White};
+  int y=15;
+  foreach(var label in new[]{heading,usage,details,connection}){
+   label.SetBounds(18,y,294,label==usage?40:29);
+   label.AutoEllipsis=true;
+   label.Font=new Font("Segoe UI",label==usage?17:10,label==usage?FontStyle.Bold:FontStyle.Regular);
+   box.Controls.Add(label);y+=label.Height;
+  }
+  heading.ForeColor=Color.FromArgb(189,168,255);heading.Text="DOT MONITOR   /   TODAY";
+  usage.Text="Reading history…";
+  connection.ForeColor=Color.FromArgb(131,239,215);
+  var open=new Button{Text="Open dashboard",FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(61,51,99)};
+  open.SetBounds(18,151,294,38);
+  open.Click+=delegate{summary.Close();Restore();};
+  box.Controls.Add(open);box.Scale(new SizeF(scale,scale));
+  summary.Padding=Padding.Empty;
+  summary.Items.Add(new ToolStripControlHost(box){Padding=Padding.Empty,Margin=Padding.Empty,AutoSize=false,Size=box.Size});
+  tray.MouseClick+=(s,e)=>{
+   if(e.Button!=MouseButtons.Left)return;
+   var p=Cursor.Position;
+   var a=Screen.FromPoint(p).WorkingArea;
+   summary.Show(Math.Max(a.Left,Math.Min(p.X-box.Width/2,a.Right-box.Width-6)),
+    Math.Max(a.Top,Math.Min(p.Y-box.Height-8,a.Bottom-box.Height-6)));
+  };
+  tray.DoubleClick+=delegate{summary.Close();Restore();};
+  FormClosed+=delegate{summary.Dispose();};
+ }
  NotifyIcon tray=new NotifyIcon();
  ContextMenuStrip menu=new ContextMenuStrip();
  bool stay=true,quit=false,checking=false;
@@ -98,6 +128,10 @@ class MonitorForm:Form {
     menu.Items[0].Text="Today · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     menu.Items[1].Text=String.Format("{0} prompts  ·  USD {1:F2} est.",d["prompts"],Convert.ToDouble(d["price"]));
     menu.Items[2].Text="Discord · "+d["discord"];
+    heading.Text="DOT MONITOR   /   TODAY   ·   "+d["status"];
+    usage.Text=Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
+    details.Text=menu.Items[1].Text;
+    connection.Text=menu.Items[2].Text;
     tray.Text="Dot Monitor · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     long end=Convert.ToInt64(d["completed"]);
     if((bool)d["notify"]&&end>completed)tray.ShowBalloonTip(4000,"Codex finished","A task is complete.",ToolTipIcon.Info);
@@ -121,7 +155,7 @@ class MonitorForm:Form {
   menu.Items.Add("Open Dot Monitor",null,delegate{Restore();});
   menu.Items.Add("Check for updates",null,delegate{Restore();CheckUpdate(true);});
   menu.Items.Add("Exit",null,delegate{quit=true;Close();});
-  tray.DoubleClick+=delegate{Restore();};tray.Visible=true;
+  SetupSummary(scale);tray.Visible=true;
   wakeTimer.Interval=500;wakeTimer.Tick+=delegate{if(wake.WaitOne(0))Restore();};wakeTimer.Start();
   if(silent){WindowState=FormWindowState.Minimized;ShowInTaskbar=false;}
   Shown+=delegate{if(silent){Hide();ShowInTaskbar=true;}};

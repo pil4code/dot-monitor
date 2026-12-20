@@ -19,6 +19,7 @@ for(const n of [7,30,1,0]){
  el('cal').style.width='';fitCalendar()
  for(const v of ['insights','discord','windows','overview'])el('tabs').querySelector('[value="'+v+'"]').click()
  if(el('hours').querySelectorAll('i').length!==168||!el('headline').textContent)throw Error('panels')
+ if(el('badges').children.length!==4||el('look').options[1].disabled||!el('look').options[4].disabled)throw Error('wardrobe')
  el('tabs').querySelector('[value="${process.argv[2]||'overview'}"]').click()
  el('sync').textContent='Demo'
 </script>`).replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll("data.status+'.gif'","'../outputs/'+data.status+'.gif'")

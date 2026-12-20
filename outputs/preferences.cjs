@@ -18,6 +18,7 @@ function validate(p){
     timer:p.timer!==false,interval:number(p.interval??15,15,300),idleMinutes:number(p.idleMinutes??15,0,240),
     theme:['Midnight','Forest','Plum','Daylight'].includes(p.theme)?p.theme:'Midnight',
     accent:/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:'#b19aff',
+    look:['mint','rose','solar','nova'].includes(p.look)?p.look:'classic',
     notify:!!p.notify,tray:p.tray!==false,updates:p.updates!==false}
 }
 function load(){

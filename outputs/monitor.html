@@ -77,6 +77,14 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 .duo>section{min-width:0}.duo .stack{min-width:0}
 #saveMsg{color:var(--accent)}.settingsBar{margin:18px 0}
 @media(max-width:840px){.duo{grid-template-columns:1fr}.four{grid-template-columns:1fr 1fr}}
+body[data-look=mint]{--glow:#44ffd2;--tint:sepia(.55) hue-rotate(106deg)}
+body[data-look=rose]{--glow:#ff689c;--tint:sepia(.6) hue-rotate(288deg)}
+body[data-look=solar]{--glow:#ffbd45;--tint:sepia(.85) saturate(2)}
+body[data-look=nova]{--glow:#a878ff;--tint:sepia(.6) hue-rotate(205deg) saturate(2)}
+body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(1.13);image-rendering:pixelated;mix-blend-mode:screen}
+.pet:before,.fitting:before{position:absolute;content:"";width:220px;height:220px;background:radial-gradient(var(--glow,transparent),transparent 68%);opacity:.47;pointer-events:none}
+.fitting{display:grid;place-items:center;background:#101122;border-radius:12px;overflow:hidden;position:relative}
+#badges progress{accent-color:var(--accent);display:block;width:100%}
 </style>
 <main>
 <header><nav><img class="logo" src="ready.gif" alt=""><h1>Dot Monitor</h1></nav>
@@ -144,14 +152,18 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 <section><h2>Appearance</h2>
 <label class="field">Theme<select id="theme"><option>Midnight</option><option>Forest</option><option>Plum</option><option>Daylight</option></select></label>
 <label class="field">Accent<input type="color" id="accent"></label>
-<p class="fine">Changes preview immediately. Save to keep them.</p></section>
+<p class="fine">Changes preview immediately. Save to keep them.</p>
+<h3>Dot’s wardrobe</h3>
+<div class="fitting"><img width="142" id="lookPreview" src="ready.gif" alt="Dot in the selected color"></div>
+<label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
 <section><h2>Windows</h2>
 <label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
 <div class="row"><small id="version">Dot Monitor 1.0.1</small><button id="checkUpdate">Check now</button></div>
-<p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p></section></div>
+<p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
+<h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
 <footer><span id="foot">Local Codex history</span><span id="date"></span></footer>
 <details><summary>How these numbers are calculated</summary>
@@ -283,8 +295,21 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look'],states=['working','thinking','ready']
+function wardrobe(){
+ const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
+ const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
+ el('badges').replaceChildren(...goals.map(([name,n,goal,unit],i)=>{
+   const option=el('look').options[i+1],row=document.createElement('p')
+   option.disabled=n<goal
+   row.innerHTML='<strong>'+name+'</strong> · '+option.text+(option.disabled?' locked':' unlocked ✓')+'<progress max="'+goal+'" value="'+Math.min(n,goal)+'"></progress><small>'+fmt(n)+' / '+fmt(goal)+' '+unit+'</small>'
+   return row
+ }))
+ if(el('look').selectedOptions[0]?.disabled)el('look').value='classic'
+ document.body.dataset.look=el('look').value
+}
 function theme(){
+ document.body.dataset.look=el('look').value
  document.body.dataset.theme=el('theme').value
  document.documentElement.style.setProperty('--accent',el('accent').value)
 }
@@ -403,6 +428,7 @@ function render(){
  if(!data)return
  if(!el('wrapped').hidden)wrapped()
  if(!initialized)init()
+ wardrobe()
  const stamp=t=>new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})
  el('limits').replaceChildren(...(data.limits||[]).map(w=>{
    const box=document.createElement('div')

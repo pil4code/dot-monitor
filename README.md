@@ -59,3 +59,15 @@ Costs use [GPT-6.3 Astra standard API rates](https://developers.openai.com/api/d
 ## License and artwork
 
 The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Dot Monitor with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. You can use the bundled artwork when running Dot Monitor. Third-party components retain their own licenses.
+## Weekly cards and usage forecasts
+
+Open **Wrapped** to save a PNG for the most recent seven local calendar days, including today. Review the top model and estimated cost before sharing. The GitHub SVG shows only the date, weekly tokens, prompts, active days and relative daily bars.
+
+Add `dot-monitor.svg` to your GitHub profile repository and put `![Codex activity](./dot-monitor.svg)` in its README. For automatic local refreshes, schedule this PowerShell command in Windows Task Scheduler with your profile checkout as the working directory. It replaces `dot-monitor.svg` there. Review and push changes to publish them.
+
+```powershell
+$app = Join-Path $env:LOCALAPPDATA 'Programs\Dot Monitor'
+& "$app\node.exe" "$app\monitor.cjs" --profile
+```
+
+**Insights** estimates when each logged Codex limit might run out assuming the observed pace continues. Missing readings, stale samples and expired windows cannot give a reliable ETA. A changing workload or reset can change the estimate.

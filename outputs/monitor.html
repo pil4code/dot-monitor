@@ -81,7 +81,7 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 <main>
 <header><nav><img class="logo" src="ready.gif" alt=""><h1>Dot Monitor</h1></nav>
 <nav><div class="live" id="sync">Reading logs…</div><div class="switch" id="range"><button value="1">Today</button><button value="7">7 days</button><button value="30">30 days</button><button class="active" value="0">All time</button></div></nav></header>
-<nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
+<nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="wrapped">Wrapped</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
 <div id="overview">
 <div class="grid">
 <section><div class="row"><h2 id="title">Token usage</h2><div class="switch" id="measure"><button class="active" value="0">Tokens</button><button value="4">Est. cost</button></div></div>
@@ -112,6 +112,17 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 <section><h2>Achievements</h2><div class="fine">Personal milestones across all local history</div><div class="four" id="awards"></div></section>
 <small>Project names use the session’s working folder. Matching folder names are grouped. Forecast uses this month’s daily pace. Cache savings compare cached reads with standard uncached input.</small>
 </div>
+<div id="wrapped" class="duo" hidden>
+<section><h3>Dot Wrapped</h3>
+<canvas id="recap" width="960" height="1080" style="width:100%;border-radius:18px"></canvas>
+<p><button class="primary" id="png">Save weekly PNG</button></p>
+<small>Rolling seven days, including today. Cost is an API estimate.</small></section>
+<section><h3>GitHub profile</h3>
+<img id="githubCard" style="width:100%" alt="Seven days of Codex activity">
+<p><a class="primary" style="display:inline-block;border-radius:10px;text-decoration:none" href="profile.svg" download="dot-monitor.svg">Save SVG</a></p>
+<p>Add the SVG to your profile repository beside README.md. Paste this line into the README.</p>
+<input readonly style="width:100%;max-width:100%" onclick="this.select()" aria-label="GitHub Markdown" value="![Codex activity](./dot-monitor.svg)">
+<p class="fine">Shares the date, weekly tokens, prompts, active days and relative daily usage. Nothing uploads automatically. See the project README for scheduled refreshes.</p></section></div>
 <div id="discord" class="duo" hidden>
 <section><h2>Discord Rich Presence</h2>
 <label class="field">Share activity<input id="enabled" type="checkbox"></label>
@@ -315,7 +326,8 @@ el('tabs').onclick=e=>{
  const view=e.target.value
  for(const b of el('tabs').children){el(b.value).hidden=b.value!==view;b.classList.toggle('active',b.value===view)}
  el('saveBar').hidden=!['discord','windows'].includes(view)
- el('range').hidden=!el('saveBar').hidden;el('saveMsg').textContent=''
+ el('range').hidden=!el('saveBar').hidden||view==='wrapped';el('saveMsg').textContent=''
+ if(view==='wrapped')wrapped()
  if(view==='overview')fitCalendar()
  preview()
 }
@@ -350,8 +362,46 @@ function insights(){
  tiles('awards',[['Hello World',a.prompts>0],['Token Millionaire',a.sums[0]>=1e6],['Night Owl',a.hours.some((v,i)=>v&&i%24<5)],['On Fire',longest>=7],['Token Billionaire',a.sums[0]>=1e9],['Unstoppable',longest>=30],['100 prompts',a.prompts>=100],['10K lines',a.lines>=10000]].map(([k,v])=>[k,v?'✓ Earned':'Locked']))
 }
 el('group').onchange=insights
+function wrapped(){
+ if(!data)return
+ const r=data[7],c=el('recap').getContext('2d'),ps=r.points
+ const gradient=c.createLinearGradient(0,0,900,1080)
+ gradient.addColorStop(0,'#43337f');gradient.addColorStop(.55,'#1b193b');gradient.addColorStop(1,'#101225')
+ c.fillStyle=gradient;c.fillRect(0,0,960,1080)
+ const mint='#83efd7',lilac='#c7b8ff'
+ function label(txt,x,y,size,color='white',width=840){
+   c.font='600 '+size+'px Segoe UI, sans-serif';c.fillStyle=color;c.fillText(txt,x,y,width)
+ }
+ const date=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'})
+ label('DOT   /   WRAPPED',60,90,32,mint)
+ label(date(ps[0].t)+' – '+date(data.now),60,148,34,lilac)
+ const img=el('dot')
+ if(img.naturalWidth){c.imageSmoothingEnabled=false;c.globalCompositeOperation='screen';c.drawImage(img,690,0,226,226);c.globalCompositeOperation='source-over'}
+ label(fmt(r.sums[0]),55,313,112)
+ label('tokens this week',60,370,40,lilac)
+ const peak=Math.max(1,...ps.map(p=>p.v[0]))
+ ps.forEach((p,i)=>{
+   const x=60+122*i,h=Math.max(8,210*p.v[0]/peak)
+   c.fillStyle=p.v[0]===peak?mint:'#a38afa'
+   c.beginPath();c.roundRect(x,635-h,100,h,8);c.fill()
+   label(new Date(p.t).toLocaleDateString('en-US',{weekday:'short'}),x+14,681,32,lilac)
+ })
+ const mins=Math.floor(r.ms/60000)
+ ;[['PROMPTS',fmt(r.prompts)],['CODING TIME',Math.floor(mins/60)+'h '+mins%60+'m'],['EST. API COST',money(r.sums[4])],['TOP MODEL',r.models[0]?.name||'—']].forEach(([k,v],i)=>{
+   const x=60+i%2*435,y=776+Math.floor(i/2)*130
+   label(k,x,y,26,lilac);label(v,x,y+58,44,'white',405)
+ })
+ label('DOT MONITOR    ✦    CODEX',60,1040,24,mint)
+ el('githubCard').src='profile.svg'
+}
+el('dot').addEventListener('load',()=>{if(data&&!el('wrapped').hidden)wrapped()})
+el('png').onclick=()=>{
+ const a=document.createElement('a')
+ a.download='dot-wrapped.png';a.href=el('recap').toDataURL();a.click()
+}
 function render(){
  if(!data)return
+ if(!el('wrapped').hidden)wrapped()
  if(!initialized)init()
  const stamp=t=>new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})
  el('limits').replaceChildren(...(data.limits||[]).map(w=>{

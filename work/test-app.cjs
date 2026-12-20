@@ -16,6 +16,9 @@ proc.stdout.once('data',async b=>{
   const root=b.toString().split('\n')[0],origin=new URL(root).origin
   const d=await (await fetch(root+'data')).json()
   assert.equal(d.limits.length,1)
+  const card=await (await fetch(root+'profile.svg')).text()
+  assert.match(card,/120 tokens/)
+  assert.doesNotMatch(card,/Orbit|test|applicationId|cost/i)
   assert.equal(d.limits[0].eta,Date.parse(now)+3000000)
   assert.equal(d.prefs.enabled,false);assert.equal(d[1].projects[0].name,'Orbit')
   assert.equal(d[1].models[0].tokens,120);assert.equal(d[1].efforts[0].name,'high')

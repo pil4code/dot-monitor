@@ -1,4 +1,5 @@
 const fs=require('fs'),path=require('path')
+fs.writeFileSync('work/profile.svg',require('../outputs/monitor.cjs').profileCard(require('./demo.cjs')))
 const html=fs.readFileSync('outputs/monitor.html','utf8').replace('update()\n</script>',`
 data=${JSON.stringify(require('./demo.cjs'))};render()
 for(const n of [7,30,1,0]){

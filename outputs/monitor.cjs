@@ -101,6 +101,22 @@ function snapshot(){
   }
   return {limits:forecast([...loaded],now),now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,prefs,0:report(0),1:report(1),7:report(7),30:report(30)}
 }
+// Explicit allowlist for public exports. Never serialize a dashboard report.
+function profileCard(d){
+  const r=d[7], values=r.points.map(p=>p.v[0]), peak=Math.max(1,...values)
+  const bars=values.map((v,i)=>{
+    const h=Math.max(4,Math.round(v/peak*75))
+    return '<rect x="'+(395+i*26)+'" y="'+(123-h)+'" width="18" height="'+h+'" rx="4" fill="'+(v===peak?'#83f1d6':'#a28afa')+'"/>'
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="166" viewBox="0 0 600 166">
+  <rect width="600" height="166" fill="#151524" rx="18"/>
+  <g font-family="Segoe UI, sans-serif" fill="#f4f1ff">
+  <text x="28" y="36" fill="#bcabff" font-size="13" letter-spacing="2">CODEX  /  LAST 7 DAYS</text>
+  <text x="28" y="84" font-size="30" font-weight="700">${r.sums[0].toLocaleString('en-US')} tokens</text>
+  <text x="28" y="114" font-size="16">${r.prompts} prompts · ${values.filter(Boolean).length} active days</text>
+  <text x="28" y="144" fill="#aaaac4" font-size="12">Dot Monitor · ${new Date(d.now).toLocaleDateString('en-US',{dateStyle:'medium'})}</text>
+  ${bars}</g></svg>`
+}
 async function test(){
   await prepareArchives()
   const data=snapshot()
@@ -153,6 +169,10 @@ const server=http.createServer(async(req,res)=>{
     if(key==='data'){
       if(!data||Date.now()-data.now>10000)await refresh()
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
+    }else if(key==='profile.svg'){
+      if(!data)await refresh()
+      res.setHeader('Content-Type','image/svg+xml')
+      res.end(profileCard(data))
     }else if(['','working.gif','thinking.gif','ready.gif'].includes(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))
@@ -160,7 +180,10 @@ const server=http.createServer(async(req,res)=>{
   }catch{res.writeHead(500).end()}
 })
 let host
-if(process.argv.includes('--test'))test()
+if(require.main!==module)module.exports={profileCard}
+else if(process.argv.includes('--profile')){
+  prepareArchives().then(()=>fs.writeFileSync('dot-monitor.svg',profileCard(snapshot())))
+}else if(process.argv.includes('--test'))test()
 else server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port
   console.log('http://'+host+root)

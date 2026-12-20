@@ -113,6 +113,7 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 <div id="discord" class="duo" hidden>
 <section><h2>Discord Rich Presence</h2>
 <label class="field">Share activity<input id="enabled" type="checkbox"></label>
+<label class="field">Activity type<select id="activityType"><option value="listening">Listening to Codex</option><option value="playing">Playing Codex</option><option value="watching">Watching Codex</option></select></label>
 <label class="field">Public application ID<input id="applicationId" placeholder="17–20 digits" maxlength="20"></label>
 <label class="field">Rotate every (seconds)<input id="interval" type="number" min="15" max="300"></label>
 <label class="field">Hide after idle minutes (0 = never)<input id="idleMinutes" type="number" min="0" max="240"></label>
@@ -121,7 +122,7 @@ input[type=checkbox]{width:17px;height:17px}input[type=color]{padding:2px;width:
 <p class="fine">Choose at least one daily card</p><div id="cards"></div>
 </section>
 <div class="stack"><section><div class="row"><h2>Live preview</h2><small id="connection"></small></div><p class="fine">Try a state without publishing it.</p>
-<div class="preview">Listening to Codex<div class="row"><img id="previewPet" alt="Dot"><div><b id="headline"></b><div id="subtitle"></div><div id="action"></div><div style="color:#72e59e" id="clock"></div></div></div></div>
+<div class="preview"><span id="activityTitle"></span><div class="row"><img id="previewPet" alt="Dot"><div><b id="headline"></b><div id="subtitle"></div><div id="action"></div><div style="color:#72e59e" id="clock"></div></div></div></div>
 <div class="row"><select id="state"><option value="">Follow Codex</option><option>working</option><option>thinking</option><option>ready</option></select><button id="next">Next card →</button></div></section>
 <section><h2>Custom captions</h2><p class="fine">A caption replaces the model line for that state. Only selected stats and display text go to Discord.</p>
 <label class="field">Working<input id="working" maxlength="90"></label><label class="field">Thinking<input id="thinking" maxlength="90"></label><label class="field">Ready<input id="ready" maxlength="90"></label></section></div>
@@ -257,17 +258,19 @@ function selected(){return [0,1,2,3].filter(i=>el('card'+i).checked)}
 function preview(){
  if(!initialized)return
  const state=el('state').value||data.status,ids=selected()
+ el('activityTitle').textContent=el('activityType').selectedOptions[0].textContent
  el('headline').textContent=data.pages[ids[card%ids.length]]||'Select a card'
  el('subtitle').textContent=el(state).value.trim()||(el('showModel').checked?data.model:'')
  el('action').textContent='Codex - '+state
  if(el('previewPet').getAttribute('src')!==state+'.gif')el('previewPet').src=state+'.gif'
- el('clock').textContent=el('timer').checked?'♫ '+new Date(Date.now()-started).toISOString().slice(11,19):''
+ const prefix=el('activityType').value==='listening'?'♫ ':''
+ el('clock').textContent=el('timer').checked?prefix+new Date(Date.now()-started).toISOString().slice(11,19):''
  el('connection').textContent=data.discord||'Off'
 }
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','interval','idleMinutes','theme','accent'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent'],states=['working','thinking','ready']
 function theme(){
  document.body.dataset.theme=el('theme').value
  document.documentElement.style.setProperty('--accent',el('accent').value)

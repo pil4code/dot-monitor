@@ -17,6 +17,17 @@ s.emit('data',Buffer.concat([b.subarray(5),frame(3,{ping:true})]))
 assert.equal(sent[1].cmd,'SET_ACTIVITY')
 assert.equal(sent[1].args.activity.details,'$0.00 est. today | 0 tokens')
 assert(sent[2].ping)
+assert.equal(sent[1].args.activity.type,2)
+for(const [activityType,type] of [['playing',0],['listening',2],['watching',3]]){
+  const socket=new EventEmitter()
+  net.createConnection=()=>socket
+  socket.setTimeout=()=>{}
+  socket.write=s.write
+  connect(require('../outputs/preferences.cjs').validate({activityType,idleMinutes:0}),0,
+    {read:()=>({status:'ready',pages:['Testing Dot']})})
+  socket.emit('data',b)
+  assert.equal(sent.at(-1).args.activity.type,type)
+}
 fs.rmdirSync(process.env.CODEX_HOME)
 console.log('Passed')
 process.exit()

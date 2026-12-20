@@ -1,5 +1,6 @@
 {
   "applicationId": "",
+  "activityType": "listening",
   "period": "today",
   "icon": "https://raw.githubusercontent.com/pil4code/dot-monitor/main/outputs/{status}.gif",
   "showSplit": true,

@@ -18,8 +18,11 @@ proc.stdout.once('data',async b=>{
   assert.equal((await save({},'http://example.org')).status,405)
   assert.equal((await save({cards:[]})).status,400)
   assert.equal((await save({interval:3})).status,400)
-  assert.equal((await save({cards:[1],theme:'Forest',captions:{ready:'Hi'}})).status,200)
+  assert.equal(d.prefs.activityType,'listening')
+  assert.equal((await save({activityType:'streaming'})).status,400)
+  assert.equal((await save({activityType:'playing',cards:[1],theme:'Forest',captions:{ready:'Hi'}})).status,200)
   const saved=JSON.parse(fs.readFileSync(path.join(dir,'settings.json')))
+  assert.equal(saved.activityType,'playing')
   assert.deepEqual(saved.cards,[1]);assert.equal(saved.theme,'Forest');assert.equal(saved.captions.ready,'Hi')
   console.log('Clean start, analytics, settings validation and persistence passed')
  }finally{clearTimeout(timeout);proc.kill()}

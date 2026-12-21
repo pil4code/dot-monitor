@@ -157,11 +157,18 @@ body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(
 <div class="fitting"><img width="142" id="lookPreview" src="ready.gif" alt="Dot in the selected color"></div>
 <label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
 <section><h2>Windows</h2>
+<label class="field">Global shortcut<select id="shortcut" disabled>
+<option value="0">Off</option>
+<option value="6">Ctrl + Shift + F6</option><option value="7">Ctrl + Shift + F7</option>
+<option value="8">Ctrl + Shift + F8</option><option value="9">Ctrl + Shift + F9</option>
+<option value="10">Ctrl + Shift + F10</option><option value="11">Ctrl + Shift + F11</option>
+</select></label>
+<p class="fine" id="shortcutNote" role="status">Available in the Windows app.</p>
 <label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Dot Monitor 1.1.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Dot Monitor 1.1.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -326,10 +333,19 @@ el('windows').oninput=theme
 el('theme').onchange=()=>{el('accent').value={Forest:'#66dbbd',Plum:'#ed99d6',Midnight:'#b19aff',Daylight:'#634ab8'}[el('theme').value];theme()}
 const native=window.chrome?.webview
 native?.addEventListener('message',e=>{
+ if(e.data.startsWith('shortcut:')){
+   const [,key,warning]=e.data.split(':')
+   el('shortcut').disabled=false
+   el('shortcut').value=key
+   el('shortcutNote').textContent=warning||'Show or focus Dot Monitor. Press again to hide. Changes save immediately.'
+   return
+ }
  if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
  else el('version').textContent=e.data
 })
 native?.postMessage('startup?')
+native?.postMessage('shortcut:?')
+el('shortcut').onchange=()=>native?.postMessage('shortcut:'+el('shortcut').value)
 el('checkUpdate').onclick=()=>{el('version').textContent='Checking…';native?.postMessage('update')}
 el('save').onclick=async()=>{
  const p={cards:selected(),captions:{}}

@@ -16,7 +16,48 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.1.0";
+ const string VersionText="1.1.1";
+ [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
+ [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
+ const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ int shortcut;
+ string warning="";
+ void Bind(int number,bool save){
+  if(number!=0 && (number<6 || number>11))return;
+  // Register the replacement first so a conflict leaves the original binding intact.
+  warning="";
+  if(number!=shortcut){
+   if(number!=0 && !RegisterHotKey(Handle,number,0x4006,(uint)Keys.F1+(uint)number-1)){
+    warning="Shortcut unavailable. Choose another key.";
+    return;
+   }
+   if(shortcut!=0)UnregisterHotKey(Handle,shortcut);
+   shortcut=number;
+  }
+  if(save)try{Registry.SetValue(ShortcutPath,"Shortcut",number);}
+  catch(Exception){warning="Applied for this session only. Windows could not save the shortcut.";}
+ }
+ protected override void OnHandleCreated(EventArgs e){
+  base.OnHandleCreated(e);
+  int key=9;
+  try{key=Convert.ToInt32(Registry.GetValue(ShortcutPath,"Shortcut",9)??9);}catch{}
+  Bind(key,false);
+ }
+ protected override void OnHandleDestroyed(EventArgs e){
+  if(shortcut!=0)UnregisterHotKey(Handle,shortcut);
+  shortcut=0;
+  base.OnHandleDestroyed(e);
+ }
+ protected override void WndProc(ref Message m){
+  if(m.Msg==0x0312 && shortcut!=0 && m.WParam.ToInt32()==shortcut){
+   summary.Close();
+   if(Visible && WindowState!=FormWindowState.Minimized && GetForegroundWindow()==Handle)Hide();
+   else Restore();
+   return;
+  }
+  base.WndProc(ref m);
+ }
  ToolStripDropDown summary=new ToolStripDropDown();
  Label heading=new Label(),usage=new Label(),details=new Label(),connection=new Label();
  void SetupSummary(float scale){
@@ -77,6 +118,12 @@ class MonitorForm:Form {
  void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
  void Say(string s){if(web.CoreWebView2!=null)web.CoreWebView2.PostWebMessageAsString(s);}
  void Settings(string msg){
+  if(msg.StartsWith("shortcut:")){
+   int key;
+   if(int.TryParse(msg.Substring(9),out key))Bind(key,true);
+   Say("shortcut:"+shortcut+":"+warning);
+   return;
+  }
   if(msg=="update"){CheckUpdate(true);return;}
   try{
    using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){

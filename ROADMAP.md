@@ -1,5 +1,10 @@
 # Dot Monitor roadmap
 
+## Daily challenge
+
+- [x] Day 1 · Configurable global shortcut to show, focus or hide Dot Monitor
+- [ ] Day 2 · Compact always-on-top mode
+
 ## Available in 1.0
 
 - Local history, calendar, coding streaks and achievements

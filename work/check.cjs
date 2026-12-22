@@ -28,6 +28,15 @@ for(const [activityType,type] of [['playing',0],['listening',2],['watching',3]])
   socket.emit('data',b)
   assert.equal(sent.at(-1).args.activity.type,type)
 }
+const {claudeCost,modelName}=require('../outputs/claude.cjs')
+const million={input_tokens:1e6}
+for(const [model,price] of [['claude-opus-5-6',4],['claude-opus-5',5],['claude-opus-4-8',5],['claude-opus-4-5-20251101',5],['claude-opus-4-1-20250805',15],['claude-opus-4-20250514',15],
+  ['claude-fable-5-2',8],['claude-fable-5-1',10],['claude-fable-5',10],['claude-sonnet-5-6',2],['claude-sonnet-5',2],['claude-sonnet-4-6',3],['claude-haiku-4-5-20251001',1],['claude-haiku-5-5',.5]])
+  assert.equal(+claudeCost(model,million).cost.toFixed(6),price,model)
+assert.equal(+claudeCost('claude-haiku-5-5',{input_tokens:1e5}).cost.toFixed(6),.01)
+assert.equal(+claudeCost('claude-opus-5-6',{...million,speed:'fast'}).cost.toFixed(6),8)
+assert.equal(modelName('claude-haiku-4-5-20251001'),'Claude Haiku 4.5')
+assert.equal(modelName('claude-sonnet-4-20250514'),'Claude Sonnet 4')
 fs.rmdirSync(process.env.CODEX_HOME)
 console.log('Passed')
 process.exit()

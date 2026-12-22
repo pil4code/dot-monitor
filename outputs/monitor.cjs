@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 process.argv.push('--dashboard')
-const {stats,prepareArchives,hashFile}=require('./presence.cjs')
+const {stats,prepareArchives,hashFile,names}=require('./presence.cjs')
 const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
 const options=require('./preferences.cjs')
@@ -20,8 +20,8 @@ function forecast(files,now){
   }
   return result
 }
-function snapshot(){
-  const {loaded,status,activity,skipped,completed,pages,latest}=stats({...prefs,period:'today',showSplit:true})
+function snapshot(source=prefs.source){
+  const {loaded,status,activity,skipped,completed,pages,latest}=stats({...prefs,source,period:'today',showSplit:true})
   const now=Date.now(), today=new Date().setHours(0,0,0,0)
   const day=n=>new Date(today).setDate(new Date(today).getDate()+n)
   let first=today
@@ -99,19 +99,20 @@ function snapshot(){
     if(name==='This month')row.forecast=row.cost*(c-a)/Math.max(now-a,86400000)
     comparisons.push(row)
   }
-  return {limits:forecast([...loaded],now),now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,prefs,0:report(0),1:report(1),7:report(7),30:report(30)}
+  return {limits:forecast([...loaded],now),now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,source,prefs:options.view(prefs),0:report(0),1:report(1),7:report(7),30:report(30)}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
+  const claude=d.source==='claude',[top,bar,label,back]=claude?['#f3c6a5','#d97757','#e8a68c','#262624']:['#83f1d6','#a28afa','#bcabff','#151524']
   const r=d[7], values=r.points.map(p=>p.v[0]), peak=Math.max(1,...values)
   const bars=values.map((v,i)=>{
     const h=Math.max(4,Math.round(v/peak*75))
-    return '<rect x="'+(395+i*26)+'" y="'+(123-h)+'" width="18" height="'+h+'" rx="4" fill="'+(v===peak?'#83f1d6':'#a28afa')+'"/>'
+    return '<rect x="'+(395+i*26)+'" y="'+(123-h)+'" width="18" height="'+h+'" rx="4" fill="'+(v===peak?top:bar)+'"/>'
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="166" viewBox="0 0 600 166">
-  <rect width="600" height="166" fill="#151524" rx="18"/>
+  <rect width="600" height="166" fill="${back}" rx="18"/>
   <g font-family="Segoe UI, sans-serif" fill="#f4f1ff">
-  <text x="28" y="36" fill="#bcabff" font-size="13" letter-spacing="2">CODEX  /  LAST 7 DAYS</text>
+  <text x="28" y="36" fill="${label}" font-size="13" letter-spacing="2">${claude?'CLAUDE':'CODEX'}  /  LAST 7 DAYS</text>
   <text x="28" y="84" font-size="30" font-weight="700">${r.sums[0].toLocaleString('en-US')} tokens</text>
   <text x="28" y="114" font-size="16">${r.prompts} prompts · ${values.filter(Boolean).length} active days</text>
   <text x="28" y="144" fill="#aaaac4" font-size="12">Dot Monitor · ${new Date(d.now).toLocaleDateString('en-US',{dateStyle:'medium'})}</text>
@@ -135,32 +136,47 @@ let data,live,reading
 function discord(){
   if(live){live.stopped=true;clearTimeout(live.retry);live.socket?.destroy();live=null}
   if(!prefs.enabled)return
+  const own=options.view(prefs)
+  // Discord shows the application's name, so never publish one tool's stats under the other's app.
+  if(!own.applicationId){live={state:'Add your '+names[prefs.source]+' application ID'};return}
   live={read:()=>data,state:'Connecting'}
-  require('./presence.cjs').connect(prefs,0,live)
+  require('./presence.cjs').connect(own,0,live)
 }
 async function refresh(){
   if(!reading)reading=prepareArchives().then(()=>{
     const initial=!data
     data=snapshot()
     if(initial)discord()
-    console.log(JSON.stringify({today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
+    report()
   }).finally(()=>{reading=null})
   return reading
 }
+function report(){
+    console.log(JSON.stringify({source:names[data.source],today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
+}
 const server=http.createServer(async(req,res)=>{
   if(req.headers.host!==host||!req.url.startsWith(root)){res.writeHead(404).end();return}
-  const key=req.url.slice(root.length)
+  const key=req.url.slice(root.length).split('?')[0]
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   res.setHeader('Referrer-Policy','no-referrer')
-  if(req.method==='POST'&&key==='preferences'&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
+  if(req.method==='POST'&&['preferences','source'].includes(key)&&req.headers.origin==='http://'+host&&req.headers['content-type']==='application/json'){
     try{
       let raw=''
       req.setEncoding('utf8')
       for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Settings too large')}
       await refresh()
-      prefs=options.save(JSON.parse(raw));data.prefs=prefs;discord()
-      res.end(JSON.stringify(prefs))
+      const body=JSON.parse(raw)
+      if(key==='source'){
+        if(!Object.hasOwn(names,body.source))throw Error('Unknown source')
+        prefs=options.save({...prefs,source:body.source})
+        data=snapshot();discord();report()
+        res.setHeader('Content-Type','application/json')
+        res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
+        return
+      }
+      prefs=options.save(options.merge(prefs,body));data.prefs=options.view(prefs);discord()
+      res.end(JSON.stringify(data.prefs))
     }catch(e){res.writeHead(400).end(e.message)}
     return
   }
@@ -173,7 +189,7 @@ const server=http.createServer(async(req,res)=>{
       if(!data)await refresh()
       res.setHeader('Content-Type','image/svg+xml')
       res.end(profileCard(data))
-    }else if(['','working.gif','thinking.gif','ready.gif'].includes(key)){
+    }else if(['','working.gif','thinking.gif','ready.gif','clawd-working.gif','clawd-thinking.gif','clawd-ready.gif'].includes(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))
     }else res.writeHead(404).end()
@@ -182,7 +198,7 @@ const server=http.createServer(async(req,res)=>{
 let host
 if(require.main!==module)module.exports={profileCard}
 else if(process.argv.includes('--profile')){
-  prepareArchives().then(()=>fs.writeFileSync('dot-monitor.svg',profileCard(snapshot())))
+  prepareArchives().then(()=>fs.writeFileSync('dot-monitor.svg',profileCard(snapshot(process.argv.includes('--claude')?'claude':'codex'))))
 }else if(process.argv.includes('--test'))test()
 else server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port

@@ -4,7 +4,7 @@ Push-Location $PSScriptRoot
 try {
   & .\build.ps1
   $package=New-Item -Path work\package -ItemType Directory -Force
-  $assets=@('Dot Monitor.exe','Dot.ico','monitor.html','monitor.cjs','presence.cjs','preferences.cjs','settings.example.json','working.gif','thinking.gif','ready.gif','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')
+  $assets=@('Dot Monitor.exe','Dot.ico','monitor.html','monitor.cjs','presence.cjs','preferences.cjs','claude.cjs','settings.example.json','working.gif','thinking.gif','ready.gif','clawd-working.gif','clawd-thinking.gif','clawd-ready.gif','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt')
   foreach($name in $assets){Copy-Item -LiteralPath "outputs\$name" -Destination $package.FullName}
   $node=(Get-Command node.exe).Source
   Copy-Item -LiteralPath $node -Destination "$package\node.exe"

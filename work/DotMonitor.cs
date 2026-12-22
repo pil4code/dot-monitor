@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.1.1";
+ const string VersionText="1.2.0";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -60,6 +60,7 @@ class MonitorForm:Form {
  }
  ToolStripDropDown summary=new ToolStripDropDown();
  Label heading=new Label(),usage=new Label(),details=new Label(),connection=new Label();
+ Button open=new Button();
  void SetupSummary(float scale){
   var box=new Panel{Size=new Size(330,206),BackColor=Color.FromArgb(24,24,38),ForeColor=Color.White};
   int y=15;
@@ -72,7 +73,7 @@ class MonitorForm:Form {
   heading.ForeColor=Color.FromArgb(189,168,255);heading.Text="DOT MONITOR   /   TODAY";
   usage.Text="Reading history…";
   connection.ForeColor=Color.FromArgb(131,239,215);
-  var open=new Button{Text="Open dashboard",FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(61,51,99)};
+  open.Text="Open dashboard";open.FlatStyle=FlatStyle.Flat;open.BackColor=Color.FromArgb(61,51,99);
   open.SetBounds(18,151,294,38);
   open.Click+=delegate{summary.Close();Restore();};
   box.Controls.Add(open);box.Scale(new SizeF(scale,scale));
@@ -90,6 +91,7 @@ class MonitorForm:Form {
  }
  NotifyIcon tray=new NotifyIcon();
  ContextMenuStrip menu=new ContextMenuStrip();
+ string source="";
  bool stay=true,quit=false,checking=false;
  DateTime nextCheck=DateTime.MinValue;
  long completed=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -172,17 +174,21 @@ class MonitorForm:Form {
     string line=await worker.StandardOutput.ReadLineAsync();if(line==null)break;
     var d=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line);
     stay=(bool)d["tray"];
-    menu.Items[0].Text="Today · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
+    string name=(string)d["source"];
+    menu.Items[0].Text=name+" today · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     menu.Items[1].Text=String.Format("{0} prompts  ·  USD {1:F2} est.",d["prompts"],Convert.ToDouble(d["price"]));
     menu.Items[2].Text="Discord · "+d["discord"];
-    heading.Text="DOT MONITOR   /   TODAY   ·   "+d["status"];
+    heading.Text=name.ToUpperInvariant()+"   /   TODAY   ·   "+d["status"];
+    heading.ForeColor=name=="Claude"?Color.FromArgb(232,146,115):Color.FromArgb(189,168,255);
+    open.BackColor=name=="Claude"?Color.FromArgb(122,62,43):Color.FromArgb(61,51,99);
     usage.Text=Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     details.Text=menu.Items[1].Text;
     connection.Text=menu.Items[2].Text;
-    tray.Text="Dot Monitor · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
+    tray.Text=name+" · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     long end=Convert.ToInt64(d["completed"]);
-    if((bool)d["notify"]&&end>completed)tray.ShowBalloonTip(4000,"Codex finished","A task is complete.",ToolTipIcon.Info);
-    completed=Math.Max(completed,end);
+    // Switching tools can reveal an older completion, which is not news.
+    if((bool)d["notify"]&&end>completed&&name==source)tray.ShowBalloonTip(4000,name+" finished","A task is complete.",ToolTipIcon.Info);
+    completed=Math.Max(completed,end);source=name;
     if((bool)d["updates"]&&DateTime.UtcNow>=nextCheck)CheckUpdate(false);
    }
   }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}

@@ -5,6 +5,10 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Dot Monitor
 - [ ] Day 2 · Compact always-on-top mode
 
+## Added in 1.2
+
+- Claude Code usage with Clawd, Claude colors and its own Discord activity
+
 ## Available in 1.0
 
 - Local history, calendar, coding streaks and achievements

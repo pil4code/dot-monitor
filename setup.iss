@@ -1,6 +1,6 @@
 [Setup]
 AppName=Dot Monitor
-AppVersion=1.1.1
+AppVersion=1.2.0
 AppPublisher=pil4code
 AppPublisherURL=https://github.com/pil4code/dot-monitor
 DefaultDirName={localappdata}\Programs\Dot Monitor

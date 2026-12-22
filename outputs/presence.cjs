@@ -2,6 +2,8 @@ const fs = require('node:fs'), path = require('node:path'), net = require('node:
 const home = process.env.CODEX_HOME || path.join(require('node:os').homedir(), '.codex')
 const config = path.join(__dirname,'settings.json')
 const files = new Map()
+const names={codex:'Codex',claude:'Claude'}
+const mascot=(source,status)=>(source==='claude'?'clawd-':'')+status
 // GPT-6.3 Astra Standard API equivalent, USD per million tokens.
 // https://developers.openai.com/api/docs/models/gpt-6.3-astra
 function astraCost(u) {
@@ -177,13 +179,20 @@ function stats(settings,page=0) {
   let context
   const sums = [0,0,0,0,0], today = new Date().toDateString()
   let latest = 0, skipped = 0
-  const loaded=[]
-  for(const file of logPaths()){
+  const loaded=[],source=settings.source==='claude'?'claude':'codex'
+  let logs=[]
+  if(source==='claude'){
+    const claude=require('./claude.cjs').load()
+    logs=claude.loaded;skipped=claude.skipped
+  }else for(const file of logPaths()){
       const compressed=file.endsWith('.zst')
       if(compressed&&!process.argv.includes('--dashboard'))continue
       if(!compressed)try { read(file) } catch { skipped++; continue }
       const f = compressed?archives.get(file):files.get(file)
       if(!f){skipped++;continue}
+      logs.push(f)
+  }
+  for(const f of logs){
       if(process.argv.includes('--dashboard')) loaded.push(f)
       if (f.context && (!context || f.context.at>context.at)) context=f.context
       if (f.start && now-f.lastEvent<180000) {
@@ -194,7 +203,7 @@ function stats(settings,page=0) {
         if(settings.period!=='all' && day!==today) continue
         prompts+=x.prompts
         lines+=x.lines
-        for(const name of x.files) changed.add(compressed?name:hashFile(name))
+        for(const name of x.files) changed.add(f.id?name:hashFile(name))
         for(const r of x.intervals) ranges.push(r)
       }
       latest = Math.max(latest,f.latest||0)
@@ -217,7 +226,7 @@ function stats(settings,page=0) {
     prompts+' prompts '+period+' | '+duration+' coding']
   if(settings.showSplit) pages.push(fmt(sums[1])+' input | '+fmt(sums[2])+' output')
   const activity={type:discordType(settings),details:pages[page%pages.length],state:context?.label,
-    assets:{large_image:status==='ready' && settings.idleIcon || settings.icon?.replace('{status}',status),large_text:'Codex - '+status},timestamps:{start:Math.floor(launched/1000)}}
+    assets:{large_image:status==='ready' && settings.idleIcon || settings.icon?.replace('{status}',mascot(source,status)),large_text:names[source]+' - '+status},timestamps:{start:Math.floor(launched/1000)}}
   return {activity,latest:Math.max(latest,recent),cached,pages,loaded,status,skipped,completed:loaded.reduce((a,f)=>Math.max(a,f.completed||0),0)}
 }
 function frame(op,data) {
@@ -239,7 +248,7 @@ function connect(settings,index=0,live=null) {
       const {pages,status,model}=snapshot
       const caption=settings.captions[status]||(settings.showModel?model:undefined)
       activity={type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
-        assets:{large_image:settings.icon.replace('{status}',status),large_text:'Codex - '+status},
+        assets:{large_image:settings.icon.replace('{status}',mascot(settings.source,status)),large_text:(names[settings.source]||'Codex')+' - '+status},
         timestamps:settings.timer?{start:Math.floor(launched/1000)}:undefined}
     }
     const value = settings.idleMinutes>0 && Date.now()-latest>settings.idleMinutes*60000 ? null : activity
@@ -286,7 +295,7 @@ function connect(settings,index=0,live=null) {
     if(live)live.state='Waiting for Discord'
     if (!ready && index<9) return connect(settings,index+1,live)
     if(!live)console.log('Waiting for Discord desktop...')
-    const retry=setTimeout(()=>connect(settings),15000)
+    const retry=setTimeout(()=>connect(settings,0,live),15000)
     if(live)live.retry=retry
   })
 }
@@ -318,4 +327,4 @@ if (require.main===module) {
     lock.unref()
   }
 }
-module.exports={stats,connect,frame,astraCost,prepareArchives,hashFile}
+module.exports={names,mascot,stats,connect,frame,astraCost,prepareArchives,hashFile}

@@ -6,8 +6,9 @@ function validate(p){
   if(!['playing','listening','watching'].includes(activityType))throw Error('Choose a supported Discord activity type.')
   const cards=[0,1,2,3].filter(n=>(p.cards||[0,1,2,3]).includes(n))
   if(!cards.length)throw Error('Select at least one card.')
-  const applicationId=String(p.applicationId||'').trim()
-  if((p.enabled||applicationId)&&!/^\d{17,20}$/.test(applicationId))throw Error('Enter your public Discord application ID.')
+  const applicationId=String(p.applicationId||'').trim(),claudeId=String(p.claude?.applicationId||'').trim()
+  if([applicationId,claudeId].some(id=>id&&!/^\d{17,20}$/.test(id))||(p.enabled&&!applicationId&&!claudeId))throw Error('Enter your public Discord application ID.')
+  const looks=look=>['mint','rose','solar','nova'].includes(look)?look:'classic'
   function number(v,min,max){
     if(!Number.isInteger(v)||v<min||v>max)throw Error('Use a whole number from '+min+' to '+max+'.')
     return v
@@ -18,7 +19,9 @@ function validate(p){
     timer:p.timer!==false,interval:number(p.interval??15,15,300),idleMinutes:number(p.idleMinutes??15,0,240),
     theme:['Midnight','Forest','Plum','Daylight'].includes(p.theme)?p.theme:'Midnight',
     accent:/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:'#b19aff',
-    look:['mint','rose','solar','nova'].includes(p.look)?p.look:'classic',
+    look:looks(p.look),source:p.source==='claude'?'claude':'codex',
+    claude:{applicationId:claudeId,theme:['Clay','Cream'].includes(p.claude?.theme)?p.claude.theme:'Clay',
+      accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look)},
     notify:!!p.notify,tray:p.tray!==false,updates:p.updates!==false}
 }
 function load(){
@@ -32,4 +35,11 @@ function save(p){
   fs.renameSync(file+'.tmp',file)
   return v
 }
-module.exports={load,save,validate}
+// Codex and Claude each keep their own Discord app, theme, accent and look.
+const own=['applicationId','theme','accent','look']
+const pick=p=>Object.fromEntries(own.map(k=>[k,p[k]]))
+function view({claude,...p}){return p.source==='claude'?{...p,...claude}:p}
+function merge(now,p){
+  return now.source==='claude'?{...p,...pick(now),source:now.source,claude:pick(p)}:{...p,source:now.source,claude:now.claude}
+}
+module.exports={load,save,validate,view,merge}

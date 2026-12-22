@@ -21,6 +21,7 @@
 /work/*
 !/work/DotMonitor.cs
 !/work/dot.py
+!/work/clawd.py
 !/work/check.cjs
 !/work/render.cjs
 !/work/demo.cjs

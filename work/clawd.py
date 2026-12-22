@@ -1,0 +1,54 @@
+import sys,math
+sys.path.insert(0,'work/lib')
+from PIL import Image, ImageDraw
+for mode in (sys.argv[1:] or ['working','thinking','ready']):
+ frames=[]
+ for k in range(48):
+  im=Image.new('RGB',(64,64),'#050404')
+  d=ImageDraw.Draw(im)
+  def box(x,y,w,h,c):d.rectangle((x,y,x+w-1,y+h-1),'#'+c)
+  t=k*math.pi/24
+  for j,(a,b) in enumerate([(7,32),(57,26),(11,11),(58,43),(23,7)]):
+   box(a,b,1,1,'6b5648')
+   if (k+10*j)%48<10:
+    box(a-1,b,3,1,'c79a80');box(a,b-1,1,3,'fff4ea')
+  body,shade,light='d97757','b95d40','e58d6f'
+  bob=round(math.sin(2*t))
+  y=25+bob
+  box(14,52,36,2,'040509')
+  # The feet stay on the ground while the body bobs.
+  for a in (18,24,37,43):
+   box(a,y+20,3,51-y-20+1,shade if a in (24,37) else body)
+  # Side arms: typing, chin scratch or an idle wave.
+  left=right=0
+  if mode=='working':left,right=(1,-1) if k//3%2 else (-1,1)
+  if mode=='ready' and k%48>=30:right=-4 if k//3%2 else -2
+  box(11,y+9+left,5,5,body);box(48,y+9+right,5,5,body)
+  box(11,y+13+left,5,1,shade);box(48,y+13+right,5,1,shade)
+  box(15,y,34,21,body);box(15,y,34,1,light);box(15,y+19,34,2,shade)
+  shift=2 if mode=='thinking' else 0
+  v=y+5+{'working':1,'thinking':-2,'ready':0}[mode]
+  for u in (22,39):
+   if k in (15,16,40):box(u+shift,v+4,3,1,'1d1512')
+   else:box(u+shift,v,3,6,'1d1512')
+  if mode=='working':
+   box(18,39,28,13,'57504a');box(19,38,26,13,'cfc7ba')
+   box(19,39,26,11,'a89f92');box(20,40,24,1,'bdb4a7')
+   box(31,43,2,4,'fff1e6');box(30,44,4,2,'fff1e6')
+   box(15,51,34,2,'d8d0c4');box(17,53,30,1,'6d655c');box(29,51,6,1,'8b8277')
+   for b in range(7):
+    v=5+b+round(math.sin(2*t))
+    box(42+abs(b-3),v,2,1,'f3c6a5')
+    box(51-b//2,v,2,1,'e58d6f')
+    box(57-abs(b-3),v,2,1,'f3c6a5')
+  elif mode=='thinking':
+   for j in range(3):
+    a,b=43+6*j,8-round(2*math.sin(t*2-j))
+    box(a,b,4,4,'fff1e6' if (k//6)%4==j else '94705d')
+  else:
+   for j,row in enumerate(['0110110','1111111','1111111','0111110','0011100','0001000']):
+    for a,c in enumerate(row):
+     if c=='1':box(47+a,8+j+bob,1,1,'ff88ab')
+  frames.append(im.resize((256,256),Image.Resampling.NEAREST))
+ frames[0].save('outputs/clawd-'+mode+'.gif',save_all=True,append_images=frames[1:],duration=80,loop=0,disposal=2)
+ frames[0].save('work/clawd-'+mode+'.png')

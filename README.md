@@ -3,7 +3,7 @@
 ![Windows build](https://github.com/pil4code/dot-monitor/actions/workflows/windows.yml/badge.svg)
 [![Latest release](https://img.shields.io/github/v/release/pil4code/dot-monitor)](https://github.com/pil4code/dot-monitor/releases/latest)
 
-See where your Codex tokens go. Dot Monitor reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
+See where your Codex and Claude Code tokens go. Dot Monitor reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
 
 **[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/DotMonitor-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
 
@@ -14,6 +14,12 @@ See where your Codex tokens go. Dot Monitor reads usage on your Windows PC and g
 1. Download the installer above. It includes Node.js and installs for your Windows account. The installer is unsigned. A SHA-256 checksum is available on the release page.
 2. Run setup and open Dot Monitor. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
 3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click Dot in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
+
+## Switch between Codex and Claude
+
+Use the two large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Dot Monitor remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
+
+Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
 ## Explore
 
@@ -28,15 +34,21 @@ Screenshots use synthetic data. Calendar comparisons show the current partial da
 
 Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Dot Monitor open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
 
+Discord shows the application's name. To share Claude usage, create a second application named Claude, switch to **Claude** in Dot Monitor and save its ID there. Until then nothing is shared while Claude is selected.
+
 | Working | Thinking | Ready |
 | --- | --- | --- |
 | ![Dot working](outputs/working.gif) | ![Dot thinking](outputs/thinking.gif) | ![Dot resting](outputs/ready.gif) |
 
-This independent community project has no affiliation with OpenAI or Discord.
+| Working | Thinking | Ready |
+| --- | --- | --- |
+| ![Clawd working](outputs/clawd-working.gif) | ![Clawd thinking](outputs/clawd-thinking.gif) | ![Clawd resting](outputs/clawd-ready.gif) |
+
+This independent community project has no affiliation with OpenAI, Anthropic or Discord.
 
 ## Build from source
 
-1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex needs to have run locally for activity to appear.
+1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex or Claude Code needs to have run locally for activity to appear.
 2. [Download the source ZIP](https://github.com/pil4code/dot-monitor/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Dot Monitor before rebuilding.
 3. Open **outputs/Dot Monitor.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
 
@@ -44,21 +56,21 @@ To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'p
 
 ## Data and privacy
 
-The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches archive summaries, including folder labels, under LocalAppData/DotMonitor. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
+The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches archive summaries, including folder labels, under LocalAppData/DotMonitor. Claude Code logs are read from CLAUDE_CONFIG_DIR or the current user's .claude directory. Claude Code deletes old logs, so numeric totals, folder labels and hashed file names are kept in the same cache. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
 
 Discord sharing is off on new installs. Project names, prompts and source code stay local. Automatic update checks contact GitHub for release metadata and can be disabled. Installing an update requires approval and a matching GitHub asset checksum. Settings stay beside the executable. Uninstalling may leave settings and local caches on disk.
 
-Costs use [GPT-6.3 Astra standard API rates](https://developers.openai.com/api/docs/models/gpt-6.3-astra) across all models as an estimate. They do not reflect subscription charges. Discord receives rotating aggregate usage stats, the model, reasoning effort, status, timer and public animation URLs when the helper runs. Keep your settings.json private.
+Claude costs use the [standard Claude API prices](https://platform.claude.com/docs/en/about-claude/pricing) for each model, including cache writes and reads. Codex costs use [GPT-6.3 Astra standard API rates](https://developers.openai.com/api/docs/models/gpt-6.3-astra) across all models as an estimate. They do not reflect subscription charges. Discord receives rotating aggregate usage stats, the model, reasoning effort, status, timer and public animation URLs when the helper runs. Keep your settings.json private.
 
 ## Development
 
 - Run `node work/check.cjs` for pricing and simulated Discord checks.
-- Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview.
-- Regenerate artwork with `python work/dot.py` from the repository root with Pillow installed.
+- Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview. Add a tab and `claude` for the Claude side, such as `node work/render.cjs overview claude`.
+- Regenerate artwork with `python work/dot.py` and `python work/clawd.py` from the repository root with Pillow installed.
 
 ## License and artwork
 
-The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Dot Monitor with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. You can use the bundled artwork when running Dot Monitor. Third-party components retain their own licenses.
+The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Dot Monitor with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. The Clawd animations are fan art of Anthropic's Claude Code mascot, drawn for this project with Claude, and are also excluded from the MIT grant. You can use the bundled artwork when running Dot Monitor. Third-party components retain their own licenses.
 ## Weekly cards and usage forecasts
 
 Press **Ctrl + Shift + F9** anywhere while Dot Monitor is running to bring it forward. Press again while focused to hide it in the tray. **Settings → Windows → Global shortcut** lets you choose Ctrl + Shift with F6 through F11 or turn it off. Changes save immediately for your Windows user. If another app owns a key, your previous binding stays active.
@@ -73,5 +85,7 @@ Add `dot-monitor.svg` to your GitHub profile repository and put `![Codex activit
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Dot Monitor'
 & "$app\node.exe" "$app\monitor.cjs" --profile
 ```
+
+Add `--claude` to the command for a Claude card.
 
 **Insights** estimates when each logged Codex limit might run out assuming the observed pace continues. Missing readings, stale samples and expired windows cannot give a reliable ETA. A changing workload or reset can change the estimate.

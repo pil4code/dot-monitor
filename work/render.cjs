@@ -1,7 +1,14 @@
 const fs=require('fs'),path=require('path')
-fs.writeFileSync('work/profile.svg',require('../outputs/monitor.cjs').profileCard(require('./demo.cjs')))
+// Usage: node work/render.cjs [tab] [codex|claude]
+const demo=require('./demo.cjs'),prefs=require('../outputs/preferences.cjs'),source=process.argv[3]||'codex'
+if(source==='claude'){
+ const swap=rows=>rows.map((r,i)=>({...r,name:['Claude Opus 5.6','Claude Haiku 5.5'][i]}))
+ demo.model='Claude Opus 5.6 · High effort'
+ for(const n of [0,1,7,30])demo[n].models=swap(demo[n].models)
+}
+fs.writeFileSync('work/profile.svg',require('../outputs/monitor.cjs').profileCard({...demo,source}))
 const html=fs.readFileSync('outputs/monitor.html','utf8').replace('update()\n</script>',`
-data=${JSON.stringify(require('./demo.cjs'))};render()
+data=${JSON.stringify({...demo,source,prefs:prefs.view({...demo.prefs,source})})};render()
 for(const n of [7,30,1,0]){
  el('range').querySelector('[value="'+n+'"]').click()
  for(const v of [4,0]){
@@ -22,6 +29,6 @@ for(const n of [7,30,1,0]){
  if(el('badges').children.length!==4||el('look').options[1].disabled||!el('look').options[4].disabled)throw Error('wardrobe')
  el('tabs').querySelector('[value="${process.argv[2]||'overview'}"]').click()
  el('sync').textContent='Demo'
-</script>`).replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll("data.status+'.gif'","'../outputs/'+data.status+'.gif'")
-fs.writeFileSync('work/test.html',html.replaceAll("state+'.gif'","state+'.gif'").replace('el(\'previewPet\').src=state','el(\'previewPet\').src="../outputs/"+state'))
+</script>`).replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll('src="clawd-ready.gif"','src="../outputs/clawd-ready.gif"').replace("gifRoot=''","gifRoot='../outputs/'")
+fs.writeFileSync('work/test.html',html)
 require('child_process').execFileSync('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--user-data-dir='+path.resolve('work/profile'),'--window-size=1180,1220','--screenshot='+path.resolve('work/view.png'),require('url').pathToFileURL(path.resolve('work/test.html')).href],{windowsHide:true,timeout:20000})

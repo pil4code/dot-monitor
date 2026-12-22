@@ -6,7 +6,7 @@ LOBES=[(-10,-2),(-3,-9),(7,-7),(10,3),(3,10),(-8,7),(0,0)]
 INK='#16151b';CLAY='#d97757';DARK='#b95d40';LIGHT='#ee9a7c'
 def tile(n,radius):
  im=Image.new('RGBA',(n,n));d=ImageDraw.Draw(im)
- d.rounded_rectangle((0,0,n-1,n-1),radius,fill='#3b2f73')
+ d.rounded_rectangle((0,0,n-1,n-1),radius,fill='#100e1a')
  return im,d
 def dot(d,x,y,k):
  # The same seven lobes as the animated Dot, so it reads as a soft floating cloud.

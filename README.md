@@ -11,13 +11,13 @@ See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Wi
 
 **[Download for Windows x64](https://github.com/pil4code/tokenpals/releases/latest/download/Tokenpals-Setup.exe)** · [Release notes](https://github.com/pil4code/tokenpals/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/tokenpals/issues/new/choose)
 
-![Tokenpals overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/claude.png)
+![Tokenpals overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/claude.png)
 
 ## Install
 
 1. Download the installer above. It includes Node.js and installs for your Windows account. The installer is unsigned. A SHA-256 checksum is available on the release page.
 2. Run setup and open Tokenpals. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
-3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click Dot in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
+3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click the Tokenpals icon in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
 
 ## Switch between Codex and Claude
 
@@ -27,9 +27,9 @@ Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not 
 
 ## Explore
 
-| [Insights](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/insights.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/discord.png) |
+| [Insights](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/insights.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/discord.png) |
 | --- | --- |
-| ![Insights preview](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/insights.png) | ![Discord preview](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/discord.png) |
+| ![Insights preview](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/insights.png) | ![Discord preview](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/discord.png) |
 | Compare projects, models, reasoning levels and hourly activity. See your busiest day, unlocked milestones and estimated cache savings. | Choose cards and captions, preview each state, set a rotation interval and hide activity when idle. |
 
 Screenshots use synthetic data. Calendar comparisons show the current partial day, week or month against the previous full period. The monthly projection extrapolates from the current month’s pace. Folder names are grouped locally. Identical folder names share one row.
@@ -74,7 +74,7 @@ Claude costs use the [standard Claude API prices](https://platform.claude.com/do
 
 ## License and artwork
 
-The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Tokenpals with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. The Clawd animations are fan art of Anthropic's Claude Code mascot, drawn for this project with Claude, and are also excluded from the MIT grant. You can use the bundled artwork when running Tokenpals. Third-party components retain their own licenses.
+The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations were created for pil4code’s Tokenpals with Codex, based on the ChatGPT Dot avatar. The app icon shows Dot and Clawd and was drawn for this project with Claude. The artwork is credited separately and excluded from the MIT grant. The Clawd animations are fan art of Anthropic's Claude Code mascot, drawn for this project with Claude, and are also excluded from the MIT grant. You can use the bundled artwork when running Tokenpals. Third-party components retain their own licenses.
 ## Weekly cards and usage forecasts
 
 Press **Ctrl + Shift + F9** anywhere while Tokenpals is running to bring it forward. Press again while focused to hide it in the tray. **Settings → Windows → Global shortcut** lets you choose Ctrl + Shift with F6 through F11 or turn it off. Changes save immediately for your Windows user. If another app owns a key, your previous binding stays active.

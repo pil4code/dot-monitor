@@ -150,7 +150,11 @@ async function refresh(){
   if(!reading)reading=prepareArchives().then(()=>{
     const initial=!data
     data=snapshot()
-    if(initial)discord()
+    if(initial){
+      discord()
+      // Read the other tool's history early, so the first switch does not have to wait for it.
+      setTimeout(()=>{try{snapshot(prefs.source==='claude'?'codex':'claude')}catch(e){console.error(e.message)}},4000)
+    }
     report()
   }).finally(()=>{reading=null})
   return reading

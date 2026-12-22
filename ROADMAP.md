@@ -5,10 +5,11 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [ ] Day 2 · Compact always-on-top mode
 
-## Changed in 1.3
+## Changed in 2.0
 
 - Dot Monitor is now called Tokenpals
 - New icon with Dot and Clawd
+- The first switch between Codex and Claude no longer waits for history to load
 
 ## Added in 1.2
 

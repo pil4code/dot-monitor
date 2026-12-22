@@ -2,7 +2,7 @@
 ; The app was called Dot Monitor. This ID lets setup upgrade those installs in place.
 AppId=Dot Monitor
 AppName=Tokenpals
-AppVersion=1.3.2
+AppVersion=2.0.0
 AppPublisher=pil4code
 AppPublisherURL=https://github.com/pil4code/tokenpals
 DefaultDirName={localappdata}\Programs\Tokenpals

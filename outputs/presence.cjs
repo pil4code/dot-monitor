@@ -62,7 +62,7 @@ function consume(f,chunk) {
         f.extra ??= new Map()
         if (!f.extra.has(day)) f.extra.set(day,{prompts:0,files:new Set(),lines:0,intervals:[]})
         const x=f.extra.get(day)
-        if (p.type==='task_started') { f.start=at; f.status='thinking' }
+        if (p.type==='task_started') { f.start=f.began=at; f.status='thinking' }
         if (i?.type==='UserMessage' || p.type==='user_message') x.prompts++
         if (i?.type==='Reasoning') f.status='thinking'
         if (['CommandExecution','FileChange','McpToolCall','AgentMessage'].includes(i?.type)) f.status='working'

@@ -5,6 +5,10 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [ ] Day 2 · Compact always-on-top mode
 
+## Added in 2.1
+
+- Optional automatic switching to the tool you are using
+
 ## Changed in 2.0
 
 - Dot Monitor is now called Tokenpals

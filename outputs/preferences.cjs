@@ -22,7 +22,7 @@ function validate(p){
     look:looks(p.look),source:p.source==='claude'?'claude':'codex',
     claude:{applicationId:claudeId,theme:['Clay','Cream'].includes(p.claude?.theme)?p.claude.theme:'Clay',
       accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look)},
-    notify:!!p.notify,tray:p.tray!==false,updates:p.updates!==false}
+    notify:!!p.notify,follow:!!p.follow,tray:p.tray!==false,updates:p.updates!==false}
 }
 function load(){
   if(!fs.existsSync(file))return validate(defaults)

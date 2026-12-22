@@ -66,7 +66,7 @@ function event(f,e){
     if(e.isMeta||e.isCompactSummary||/^<(local-command|command-|bash-)/.test(text))return
     // A session that stopped mid-task only counts up to its last logged event.
     if(f.start)finish(f.lastEvent)
-    if(!e.isSidechain&&(e.origin?e.origin.kind==='human':!text.startsWith('<task-notification')))x.prompts++
+    if(!e.isSidechain&&(e.origin?e.origin.kind==='human':!text.startsWith('<task-notification'))){x.prompts++;f.began=at}
     f.start=f.lastEvent=at;f.status='thinking'
     return
   }

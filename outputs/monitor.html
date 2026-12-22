@@ -184,6 +184,8 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <div class="fitting"><img width="142" id="lookPreview" src="ready-clear.gif" alt="Dot in the selected color"></div>
 <label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
 <section><h2>Windows</h2>
+<label class="field">Switch to the tool I’m using<input type="checkbox" id="follow"></label>
+<p class="fine">Changes the dashboard, tray and Discord when you send a prompt in Codex or Claude Code. If you pick one yourself, it stays until your next prompt.</p>
 <label class="field">Global shortcut<select id="shortcut" disabled>
 <option value="0">Off</option>
 <option value="6">Ctrl + Shift + F6</option><option value="7">Ctrl + Shift + F7</option>
@@ -195,7 +197,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.0.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.1.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -346,7 +348,7 @@ function calendar(){
 }
 el('year').onchange=calendar
 window.addEventListener('scroll',()=>el('tip').hidden=true,true)
-let initialized=false,card=0,started=Date.now(),rotation=started
+let edited=0,initialized=false,card=0,started=Date.now(),rotation=started
 const labels=['Cost & tokens','Files & lines','Prompts & coding time','Input & output']
 el('cards').innerHTML=labels.map((n,i)=>'<label class="field">'+n+'<input type="checkbox" id="card'+i+'"></label>').join('')
 function selected(){return [0,1,2,3].filter(i=>el('card'+i).checked)}
@@ -365,7 +367,7 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look'],states=['working','thinking','ready']
 function wardrobe(){
  const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
  const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
@@ -393,10 +395,10 @@ function init(){
  for(const k of fields)el(k).value=p[k]
  for(const k of states)el(k).value=p.captions[k]
  labels.forEach((_,i)=>el('card'+i).checked=p.cards.includes(i))
- initialized=true;el('save').disabled=false;theme()
+ initialized=true;edited=0;el('save').disabled=false;theme()
 }
-el('discord').oninput=preview
-el('windows').oninput=theme
+el('discord').oninput=e=>{if(e.target.id!=='state')edited=Date.now();preview()}
+el('windows').oninput=e=>{if(e.target.id!=='shortcut')edited=Date.now();theme()}
 el('theme').onchange=()=>{el('accent').value=brand.themes[el('theme').value];theme()}
 const native=window.chrome?.webview
 native?.addEventListener('message',e=>{
@@ -579,7 +581,9 @@ async function update(){
  try{
   const res=await fetch('data'),next=await res.json()
   // A reply requested before a switch belongs to the other tool.
-  if(asked===turn){data=next;render()}
+  // An automatic switch waits while settings are being edited.
+  const editing=data&&next.source!==data.source&&!el('saveBar').hidden&&Date.now()-edited<120000
+  if(asked===turn&&!editing){data=next;render()}
   el('sync').textContent='Live'
  }
  catch{el('sync').textContent='Offline · reopen Tokenpals'}

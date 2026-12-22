@@ -132,7 +132,18 @@ async function test(){
   fs.writeFileSync(local('../work/sample.json'),JSON.stringify(data))
   process.exit()
 }
-let data,live,reading
+let data,live,reading,warm=false,picked=0
+const other=()=>prefs.source==='claude'?'codex':'claude'
+// Helper sessions, such as automatic reviews and subagents, have no context and do not count.
+const lastPrompt=source=>stats({...prefs,source,period:'today'}).loaded.reduce((a,f)=>f.context?Math.max(a,f.began||0):a,0)
+// The newest prompt decides, so two tools working at once do not switch back and forth.
+function follow(){
+  if(!prefs.follow||!warm)return false
+  const next=other(),at=lastPrompt(next)
+  if(at<=picked||at<=lastPrompt(prefs.source))return false
+  prefs=options.save({...prefs,source:next})
+  return true
+}
 function discord(){
   const settings={...options.view(prefs),applicationId:options.discordId(prefs)}
   if(live&&prefs.enabled&&live.settings.applicationId===settings.applicationId){
@@ -149,11 +160,13 @@ function discord(){
 async function refresh(){
   if(!reading)reading=prepareArchives().then(()=>{
     const initial=!data
+    const moved=follow()
     data=snapshot()
+    if(moved)discord()
     if(initial){
       discord()
       // Read the other tool's history early, so the first switch does not have to wait for it.
-      setTimeout(()=>{try{snapshot(prefs.source==='claude'?'codex':'claude')}catch(e){console.error(e.message)}},4000)
+      setTimeout(()=>{try{snapshot(other())}catch(e){console.error(e.message)}warm=true},4000)
     }
     report()
   }).finally(()=>{reading=null})
@@ -175,17 +188,20 @@ const server=http.createServer(async(req,res)=>{
       for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Settings too large')}
       await refresh()
       const body=JSON.parse(raw)
-      if(key==='preferences'&&body.source&&body.source!==prefs.source)throw Error('Codex and Claude were switched. Please save again.')
       if(key==='source'){
         if(!Object.hasOwn(names,body.source))throw Error('Unknown source')
-        prefs=options.save({...prefs,source:body.source})
+        prefs=options.save({...prefs,source:body.source});picked=Date.now()
         data=snapshot();discord();report()
         res.setHeader('Content-Type','application/json')
         res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
         return
       }
-      prefs=options.save(options.merge(prefs,body));data.prefs=options.view(prefs);discord()
-      res.end(JSON.stringify(data.prefs))
+      // The page may still show the other tool after an automatic switch. Save to the one it shows.
+      const shown=Object.hasOwn(names,body.source||'')?body.source:prefs.source
+      if(body.follow&&!prefs.follow)picked=0
+      prefs=options.save({...options.merge({...prefs,source:shown},body),source:prefs.source})
+      data.prefs=options.view(prefs);discord()
+      res.end(JSON.stringify(options.view({...prefs,source:shown})))
     }catch(e){res.writeHead(400).end(e.message)}
     return
   }

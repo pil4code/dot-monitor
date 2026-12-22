@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(claude,'a.jsonl'),[prompt,row('user',{content:'<local
  row('user',{content:[{type:'tool_result'}]},{toolUseResult:{filePath:'C:\\demo\\a.txt',structuredPatch:[{lines:[' a','-b','+c','+d']}]}}),reply,reply].join('\n')+'\n')
 fs.writeFileSync(path.join(claude,'b.jsonl'),reply+'\n')
 const proc=spawn(process.execPath,['monitor.cjs'],{cwd:dir,env:{...process.env,CODEX_HOME:dir,CLAUDE_CONFIG_DIR:path.join(dir,'claude'),LOCALAPPDATA:dir},stdio:['ignore','pipe','inherit']})
-const timeout=setTimeout(()=>{proc.kill();process.exitCode=1},15000)
+const timeout=setTimeout(()=>{proc.kill();process.exitCode=1},30000)
 proc.stdout.once('data',async b=>{
  try{
   const root=b.toString().split('\n')[0],origin=new URL(root).origin
@@ -56,6 +56,24 @@ proc.stdout.once('data',async b=>{
   assert.equal(c.prefs.theme,'Clay');assert.equal(c.prefs.applicationId,'')
   assert.equal((await save({theme:'Cream',accent:'#b9553a',cards:[2]})).status,200)
   assert.match(await (await fetch(root+'profile.svg')).text(),/CLAUDE/)
+  // Automatic switching follows the newest prompt. Any POST also reads new logs.
+  await new Promise(r=>setTimeout(r,5000))
+  const log=(file,line)=>fs.appendFileSync(path.join(dir,file),JSON.stringify({timestamp:new Date().toISOString(),...line})+'\n')
+  const codexPrompt=()=>log('sessions/demo.jsonl',{type:'event_msg',payload:{type:'task_started'}})
+  const claudePrompt=more=>log('claude/projects/demo/a.jsonl',{type:'user',message:{content:'Next'},...more})
+  const current=async()=>{await save({cards:[]});return JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).source}
+  codexPrompt();assert.equal(await current(),'claude')
+  assert.equal((await save({follow:true,theme:'Cream',cards:[2]})).status,200)
+  assert.equal(await current(),'codex')
+  claudePrompt({isSidechain:true});assert.equal(await current(),'codex')
+  claudePrompt();assert.equal(await current(),'claude')
+  await change('codex');assert.equal(await current(),'codex')
+  claudePrompt();assert.equal(await current(),'claude')
+  // A page that still shows Codex saves to Codex.
+  assert.equal((await (await save({source:'codex',follow:true,theme:'Plum',cards:[2]})).json()).theme,'Plum')
+  const both=JSON.parse(fs.readFileSync(path.join(dir,'settings.json')))
+  assert.deepEqual([both.source,both.theme,both.claude.theme],['claude','Plum','Cream'])
+  await save({source:'codex',theme:'Forest',look:'solar',cards:[2]})
   // Claude Code removes old logs. Totals must survive that and a restart.
   fs.rmSync(claude,{recursive:true})
   const again=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const f=require('./claude.cjs').load().loaded;console.log(JSON.stringify(f.reduce((s,x)=>s+[...x.hours.values()].reduce((a,v)=>a+v[0],0),0)))"],
@@ -64,7 +82,6 @@ proc.stdout.once('data',async b=>{
   const back=await (await change('codex')).json()
   assert.equal(back.prefs.theme,'Forest');assert.equal(back.prefs.look,'solar');assert.equal(back[1].sums[0],120)
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).claude.theme,'Cream')
-  assert.equal((await save({source:'claude',theme:'Plum'})).status,400)
   fs.writeFileSync(path.join(dir,'settings.json'),'{broken')
   const safe=require('child_process').execFileSync(process.execPath,['-e',"console.log(require('./preferences.cjs').load().theme)"],{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','ignore']})
   assert.equal(safe.trim(),'Midnight');assert.equal(fs.readFileSync(path.join(dir,'settings.json.unreadable'),'utf8'),'{broken')

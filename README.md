@@ -23,6 +23,8 @@ See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Wi
 
 Use the two large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Tokenpals remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
 
+Turn on **Settings → Windows → Switch to the tool I’m using** to change sides automatically. The side with your newest prompt is shown. If you pick a side yourself, it stays until your next prompt.
+
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
 ## Explore

@@ -32,4 +32,4 @@
 - Optional desktop pet and new Dot animations
 - A portable mode and redacted share cards
 
-[Suggest a feature](https://github.com/pil4code/dot-monitor/issues/new/choose) or vote on an existing issue. These are ideas, not scheduled releases.
+[Suggest a feature](https://github.com/pil4code/tokenpals/issues/new/choose) or vote on an existing issue. These are ideas, not scheduled releases.

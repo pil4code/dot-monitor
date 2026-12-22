@@ -2,7 +2,7 @@
   "applicationId": "",
   "activityType": "listening",
   "period": "today",
-  "icon": "https://raw.githubusercontent.com/pil4code/dot-monitor/main/outputs/{status}.gif",
+  "icon": "https://raw.githubusercontent.com/pil4code/tokenpals/main/outputs/{status}.gif",
   "showSplit": true,
   "idleMinutes": 15
 }

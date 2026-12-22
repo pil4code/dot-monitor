@@ -158,7 +158,7 @@ class MonitorForm:Form {
   try{
    using(var client=new WebClient()){
     client.Headers["User-Agent"]="Tokenpals/"+VersionText;
-    var json=await client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/dot-monitor/releases/latest");
+    var json=await client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/tokenpals/releases/latest");
     dynamic release=new JavaScriptSerializer().DeserializeObject(json);
     string tag=release["tag_name"];
     if(new Version(tag.TrimStart('v'))<=new Version(VersionText)){Say("Up to date · "+VersionText);return;}
@@ -169,8 +169,7 @@ class MonitorForm:Form {
      if(name!="Tokenpals-Setup.exe")continue;
      string url=asset["browser_download_url"],digest=asset["digest"];
      string path="/releases/download/"+tag+"/"+name;
-     // The repository may be renamed after the app.
-     if((url!="https://github.com/pil4code/dot-monitor"+path&&url!="https://github.com/pil4code/tokenpals"+path)||digest==null||!digest.StartsWith("sha256:"))throw new Exception();
+     if(url!="https://github.com/pil4code/tokenpals"+path||digest==null||!digest.StartsWith("sha256:"))throw new Exception();
      if(MessageBox.Show("Download and install "+tag+" from pil4code on GitHub? Tokenpals will close.","Tokenpals update",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
      string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","Updates",Guid.NewGuid().ToString("N"));
      Directory.CreateDirectory(dir);

@@ -2,14 +2,14 @@
 
 *Formerly Dot Monitor. Updating keeps your settings and history.*
 
-![Windows build](https://github.com/pil4code/dot-monitor/actions/workflows/windows.yml/badge.svg)
-[![Latest release](https://img.shields.io/github/v/release/pil4code/dot-monitor)](https://github.com/pil4code/dot-monitor/releases/latest)
+![Windows build](https://github.com/pil4code/tokenpals/actions/workflows/windows.yml/badge.svg)
+[![Latest release](https://img.shields.io/github/v/release/pil4code/tokenpals)](https://github.com/pil4code/tokenpals/releases/latest)
 
 See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
 
-**[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/Tokenpals-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
+**[Download for Windows x64](https://github.com/pil4code/tokenpals/releases/latest/download/Tokenpals-Setup.exe)** · [Release notes](https://github.com/pil4code/tokenpals/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/tokenpals/issues/new/choose)
 
-![Tokenpals overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/claude.png)
+![Tokenpals overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/claude.png)
 
 ## Install
 
@@ -25,9 +25,9 @@ Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not 
 
 ## Explore
 
-| [Insights](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/insights.png) | [Discord](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/discord.png) |
+| [Insights](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/insights.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/discord.png) |
 | --- | --- |
-| ![Insights preview](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/insights.png) | ![Discord preview](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/discord.png) |
+| ![Insights preview](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/insights.png) | ![Discord preview](https://github.com/pil4code/tokenpals/releases/download/v1.3.0/discord.png) |
 | Compare projects, models, reasoning levels and hourly activity. See your busiest day, unlocked milestones and estimated cache savings. | Choose cards and captions, preview each state, set a rotation interval and hide activity when idle. |
 
 Screenshots use synthetic data. Calendar comparisons show the current partial day, week or month against the previous full period. The monthly projection extrapolates from the current month’s pace. Folder names are grouped locally. Identical folder names share one row.
@@ -51,7 +51,7 @@ This independent community project has no affiliation with OpenAI, Anthropic or 
 ## Build from source
 
 1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex or Claude Code needs to have run locally for activity to appear.
-2. [Download the source ZIP](https://github.com/pil4code/dot-monitor/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Tokenpals before rebuilding.
+2. [Download the source ZIP](https://github.com/pil4code/tokenpals/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Tokenpals before rebuilding.
 3. Open **outputs/Tokenpals.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
 
 To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'path\to\ISCC.exe'`. The script expects a Windows Node distribution with its LICENSE next to node.exe.

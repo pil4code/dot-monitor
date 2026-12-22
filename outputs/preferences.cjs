@@ -26,8 +26,16 @@ function validate(p){
 }
 function load(){
   if(!fs.existsSync(file))return validate(defaults)
-  const p=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''))
-  return validate({...p,enabled:p.enabled??!!p.applicationId})
+  const text=fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')
+  try{
+    const p=JSON.parse(text)
+    return validate({...p,enabled:p.enabled??!!p.applicationId})
+  }catch(e){
+    // Start with defaults instead of failing, and keep a copy of what could not be read.
+    console.error('Settings unreadable:',e.message)
+    try{fs.writeFileSync(file+'.unreadable',text)}catch{}
+    return validate(defaults)
+  }
 }
 function save(p){
   const v=validate(p)

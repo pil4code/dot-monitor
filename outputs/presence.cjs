@@ -239,25 +239,38 @@ function connect(settings,index=0,live=null) {
   if(live?.stopped)return
   const socket = net.createConnection('\\\\?\\pipe\\discord-ipc-'+index)
   if(live)live.socket=socket
-  let pending = Buffer.alloc(0), ready=false, last='', timer, nonce=0
+  let pending = Buffer.alloc(0), ready=false, last='', timer, nonce=0, sent=0, refused=''
+  const now=()=>live?.settings||settings
   let page=0
+  // Discord ignores new connections for a while after a few quick ones, so changes reuse this one.
+  function next(wait) {
+    clearTimeout(timer)
+    if(wait>0){timer=setTimeout(()=>next(0),wait);return}
+    update()
+    next(live?now().interval*1000:15000)
+  }
   function update() {
+    const settings=now()
     const snapshot=live?live.read():stats(settings,page++)
     let {activity,latest}=snapshot
     if(live){
       const {pages,status,model}=snapshot
-      const caption=settings.captions[status]||(settings.showModel?model:undefined)
+      const text=settings.captions[status]||(settings.showModel?model:'')
+      // Discord rejects text shorter than two characters.
+      const caption=text?.length>1?text:undefined
       activity={name:names[settings.source]||'Codex',type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
         assets:{large_image:settings.icon.replace('{status}',mascot(settings.source,status)),large_text:(names[settings.source]||'Codex')+' - '+status},
         timestamps:settings.timer?{start:Math.floor(launched/1000)}:undefined}
     }
     const value = settings.idleMinutes>0 && Date.now()-latest>settings.idleMinutes*60000 ? null : activity
-    if (JSON.stringify(value)===last) return
+    if(live&&!value)live.idle='Hidden · '+(names[settings.source]||'Codex')+' idle for '+settings.idleMinutes+'+ min'
+    if (JSON.stringify(value)===last && Date.now()-sent<60000) return
+    sent=Date.now()
     last = JSON.stringify(value)
     socket.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:value},nonce:String(++nonce)}))
     if(!live)console.log(value || 'Idle. Presence hidden until new usage.')
   }
-  socket.setTimeout(10000,()=>socket.destroy())
+  socket.setTimeout(45000,()=>socket.destroy())
   socket.on('connect',()=>socket.write(frame(0,{v:1,client_id:settings.applicationId})))
   socket.on('data',chunk=>{
     pending = Buffer.concat([pending,chunk])
@@ -270,17 +283,21 @@ function connect(settings,index=0,live=null) {
       pending=pending.subarray(end)
       if (op===3) socket.write(frame(4,msg))
       if (op===2 || msg.evt==='ERROR') {
-        console.error('Discord:',msg.message || msg.data?.message || 'Disconnected. Check Application ID.')
+        refused='Discord: '+(msg.message || msg.data?.message || 'Disconnected. Check Application ID.')
+        console.error(refused)
+        if(live)live.state=refused
+        if(op!==2)continue
         return socket.destroy()
       }
       if (msg.evt==='READY' && !ready) {
         socket.setTimeout(0)
         ready=true
-        update()
-        timer=setInterval(update,live?settings.interval*1000:15000)
+        next(0)
+        if(live)live.refresh=()=>next(Math.max(0,2500-(Date.now()-sent)))
       }
       if (msg.cmd==='SET_ACTIVITY') {
-        if(live){live.state=msg.data?.details?'Connected':'Hidden while idle';continue}
+        refused=''
+        if(live){live.state=msg.data?.details?'Connected':live.idle;continue}
         console.log('Discord confirmed:',msg.data?.name,msg.data?.type,msg.data?.details,msg.data?.assets?.large_image?.slice(0,12))
         if(process.argv.includes('--background')) {
           try { fs.writeFileSync(path.join(__dirname,'../work/status.json'),JSON.stringify({pid:process.pid,confirmed:new Date(),details:msg.data?.details,caption:msg.data?.state,asset:msg.data?.assets?.large_image?.startsWith('mp:')})) } catch {}
@@ -290,12 +307,12 @@ function connect(settings,index=0,live=null) {
   })
   socket.on('error',()=>{})
   socket.on('close',()=>{
-    clearInterval(timer)
+    clearTimeout(timer)
     if(live?.stopped)return
-    if(live)live.state='Waiting for Discord'
+    if(live){live.refresh=null;live.state=refused||'Waiting for Discord'}
     if (!ready && index<9) return connect(settings,index+1,live)
     if(!live)console.log('Waiting for Discord desktop...')
-    const retry=setTimeout(()=>connect(settings,0,live),15000)
+    const retry=setTimeout(()=>connect(now(),0,live),refused?60000:15000)
     if(live)live.retry=retry
   })
 }

@@ -50,6 +50,27 @@ assert.equal(+claudeCost('claude-haiku-5-5',{input_tokens:1e5}).cost.toFixed(6),
 assert.equal(+claudeCost('claude-opus-5-6',{...million,speed:'fast'}).cost.toFixed(6),8)
 assert.equal(modelName('claude-haiku-4-5-20251001'),'Claude Haiku 4.5')
 assert.equal(modelName('claude-sonnet-4-20250514'),'Claude Sonnet 4')
+// Switching tools keeps the Discord connection, because quick reconnects are ignored by Discord.
+async function switching(){
+  const socket=new EventEmitter(),wait=ms=>new Promise(r=>setTimeout(r,ms))
+  let opened=0
+  net.createConnection=()=>{opened++;return socket}
+  socket.setTimeout=()=>{};socket.write=s.write;socket.destroy=()=>{throw Error('Connection dropped')}
+  const make=(source,ready='')=>prefs.validate({source,idleMinutes:15,captions:{ready}})
+  const now=Date.now(),live={settings:make('codex'),read:()=>({status:'ready',latest:live.settings.source==='codex'?now-3600000:now,pages:['Test'],model:'M'})}
+  connect(live.settings,0,live)
+  socket.emit('data',b);await wait(50)
+  assert.equal(sent.at(-1).args.activity,null)
+  socket.emit('data',frame(1,{cmd:'SET_ACTIVITY',data:null}))
+  assert.equal(live.state,'Hidden · Codex idle for 15+ min')
+  const before=sent.length
+  for(const source of ['claude','codex','claude','codex','claude']){live.settings=make(source,'x');live.refresh();await wait(20)}
+  await wait(2700)
+  assert.equal(sent.length,before+1);assert.equal(opened,1)
+  assert.equal(sent.at(-1).args.activity.name,'Claude');assert.equal(sent.at(-1).args.activity.state,undefined)
+  socket.emit('data',frame(1,{cmd:'SET_ACTIVITY',evt:'ERROR',data:{message:'Nope'}}))
+  assert.equal(live.state,'Discord: Nope')
+  live.stopped=true;socket.emit('close')
+}
 fs.rmdirSync(process.env.CODEX_HOME)
-console.log('Passed')
-process.exit()
+switching().then(()=>{console.log('Passed');process.exit()},e=>{console.error(e);process.exit(1)})

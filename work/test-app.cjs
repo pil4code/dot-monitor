@@ -62,6 +62,10 @@ proc.stdout.once('data',async b=>{
   const back=await (await change('codex')).json()
   assert.equal(back.prefs.theme,'Forest');assert.equal(back.prefs.look,'solar');assert.equal(back[1].sums[0],120)
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).claude.theme,'Cream')
+  assert.equal((await save({source:'claude',theme:'Plum'})).status,400)
+  fs.writeFileSync(path.join(dir,'settings.json'),'{broken')
+  const safe=require('child_process').execFileSync(process.execPath,['-e',"console.log(require('./preferences.cjs').load().theme)"],{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','ignore']})
+  assert.equal(safe.trim(),'Midnight');assert.equal(fs.readFileSync(path.join(dir,'settings.json.unreadable'),'utf8'),'{broken')
   console.log('Claude usage, pricing, switching and saved history passed')
   console.log('Clean start, analytics, settings validation and persistence passed')
  }finally{clearTimeout(timeout);proc.kill()}

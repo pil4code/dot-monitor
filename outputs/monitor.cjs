@@ -134,11 +134,17 @@ async function test(){
 }
 let data,live,reading
 function discord(){
+  const settings={...options.view(prefs),applicationId:options.discordId(prefs)}
+  if(live&&prefs.enabled&&live.settings.applicationId===settings.applicationId){
+    live.settings=settings;live.refresh?.()
+    return
+  }
+  const old=live
   if(live){live.stopped=true;clearTimeout(live.retry);live.socket?.destroy();live=null}
   if(!prefs.enabled)return
-  const own=options.view(prefs)
-  live={read:()=>data,state:'Connecting'}
-  require('./presence.cjs').connect({...own,applicationId:options.discordId(prefs)},0,live)
+  const mine=live={read:()=>data,state:'Connecting',settings}
+  // Let Discord finish closing the old connection, which would otherwise clear the new activity.
+  live.retry=setTimeout(()=>require('./presence.cjs').connect(mine.settings,0,mine),old?1500:0)
 }
 async function refresh(){
   if(!reading)reading=prepareArchives().then(()=>{
@@ -165,6 +171,7 @@ const server=http.createServer(async(req,res)=>{
       for await(const chunk of req){raw+=chunk;if(raw.length>8192)throw Error('Settings too large')}
       await refresh()
       const body=JSON.parse(raw)
+      if(key==='preferences'&&body.source&&body.source!==prefs.source)throw Error('Codex and Claude were switched. Please save again.')
       if(key==='source'){
         if(!Object.hasOwn(names,body.source))throw Error('Unknown source')
         prefs=options.save({...prefs,source:body.source})

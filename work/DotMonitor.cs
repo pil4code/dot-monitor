@@ -117,7 +117,9 @@ class MonitorForm:Form {
   Application.EnableVisualStyles();
   Application.Run(new MonitorForm());GC.KeepAlive(guard);
  }
- void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
+ [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
+ // 9 is SW_RESTORE, which brings a maximized window back maximized.
+ void Restore(){Show();if(WindowState==FormWindowState.Minimized)ShowWindow(Handle,9);Activate();}
  void Say(string s){if(web.CoreWebView2!=null)web.CoreWebView2.PostWebMessageAsString(s);}
  void Settings(string msg){
   if(msg.StartsWith("shortcut:")){
@@ -231,7 +233,7 @@ class MonitorForm:Form {
    var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(local,"DotMonitor","WebView"));
    await web.EnsureCoreWebView2Async(env);
    web.CoreWebView2.DocumentTitleChanged+=delegate {Text=web.CoreWebView2.DocumentTitle;};
-   web.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri!=url)e.Cancel=true;};
+   web.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri==url)return;e.Cancel=true;if(e.IsUserInitiated&&e.Uri.StartsWith("https://platform.claude.com/"))Process.Start(e.Uri);};
    web.CoreWebView2.WebMessageReceived+=(s,e)=>{if(e.Source==url)Settings(e.TryGetWebMessageAsString());};
    web.CoreWebView2.Navigate(url);
   }catch(Exception ex){MessageBox.Show(ex.Message,"Dot Monitor");quit=true;Close();}

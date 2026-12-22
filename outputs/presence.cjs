@@ -15,12 +15,14 @@ function astraCost(u) {
 }
 function read(file) {
   const {size,ino} = fs.statSync(file)
-  let f = files.get(file)
+  let f = files.get(file) || recall(file)
   if (!f || f.ino !== ino || size < f.end) {
     f = {ino,end:0,days:new Map(),tail:''}
     files.set(file,f)
   }
+  files.set(file,f)
   if (size === f.end) return
+  f.dirty = true
   const fd = fs.openSync(file,'r'), buf = Buffer.alloc(256*1024)
   try {
     while (f.end < size) {
@@ -68,7 +70,7 @@ function consume(f,chunk) {
         if (['CommandExecution','FileChange','McpToolCall','AgentMessage'].includes(i?.type)) f.status='working'
         if (i?.type==='FileChange' && i.status==='completed') {
           for (const [name,c] of Object.entries(i.changes)) {
-            x.files.add(name)
+            x.files.add(hashFile(name))
             if (c.content) x.lines+=c.content.split('\n').length-Number(c.content.endsWith('\n'))
             if (c.unified_diff) x.lines+=c.unified_diff.split('\n').filter(l=>l.startsWith('+')&&!l.startsWith('+++ ')).length
           }
@@ -138,6 +140,47 @@ function logPaths(){
   }
   return byName.values()
 }
+const pack=f=>JSON.stringify(f,(_,v)=>v instanceof Map?{mapEntries:[...v]}:v instanceof Set?{setEntries:[...v]}:v)
+const unpack=text=>JSON.parse(text,(_,v)=>v?.mapEntries?new Map(v.mapEntries):v?.setEntries?new Set(v.setEntries):v)
+// Current logs can reach gigabytes, so each start continues from the last saved position.
+// Any change to this file or the time zone makes the saved results invalid.
+const liveDir=path.join(process.env.LOCALAPPDATA||__dirname,'DotMonitor','live-v1')
+const livePath=file=>path.join(liveDir,hashFile(file)+'.json')
+let recipe
+const recipeId=()=>recipe??=hashFile(fs.readFileSync(__filename,'utf8')+Intl.DateTimeFormat().resolvedOptions().timeZone)
+// Fingerprints the bytes before a position, to notice a log that was rewritten.
+function mark(file,end){
+  const buf=Buffer.alloc(Math.min(end,4096)),fd=fs.openSync(file,'r')
+  try{fs.readSync(fd,buf,0,buf.length,end-buf.length)}finally{fs.closeSync(fd)}
+  return hashFile(buf)
+}
+function recall(file){
+  if(!process.argv.includes('--dashboard'))return
+  try{
+    const {recipe,mark:known,f}=unpack(fs.readFileSync(livePath(file),'utf8'))
+    if(recipe===recipeId()&&f.days instanceof Map&&f.end<=fs.statSync(file).size&&mark(file,f.end)===known)return f
+  }catch{}
+}
+function keep(file,f){
+  if(!f.dirty||!process.argv.includes('--dashboard')||Date.now()-(f.kept||0)<60000)return
+  f.kept=Date.now()
+  try{
+    // An unfinished line can hold prompt text. Leave it out and read it again next time.
+    const {dirty,kept,tail,...rest}=f,end=f.end-tail.length
+    const target=livePath(file),temp=target+'.'+process.pid+'.tmp'
+    fs.mkdirSync(liveDir,{recursive:true})
+    fs.writeFileSync(temp,pack({recipe:recipeId(),mark:mark(file,end),f:{...rest,end,tail:''}}))
+    fs.renameSync(temp,target)
+    f.dirty=false
+  }catch{}
+}
+let tidied=false
+function tidy(present){
+  if(tidied||!process.argv.includes('--dashboard'))return
+  tidied=true
+  const known=new Set(present.map(f=>path.basename(livePath(f))))
+  try{for(const name of fs.readdirSync(liveDir))if(!known.has(name))fs.rmSync(path.join(liveDir,name))}catch{}
+}
 const archives=new Map()
 async function prepareArchives(){
   const cacheDir=path.join(process.env.LOCALAPPDATA||__dirname,'DotMonitor','archive-v2')
@@ -151,7 +194,7 @@ async function prepareArchives(){
       if(archives.get(file)?.id===id)continue
       const cache=path.join(cacheDir,id+'.json')
       try{
-        const obj=JSON.parse(fs.readFileSync(cache,'utf8'),(_,v)=>v?.mapEntries?new Map(v.mapEntries):v?.setEntries?new Set(v.setEntries):v)
+        const obj=unpack(fs.readFileSync(cache,'utf8'))
         if(obj.id===id && obj.days instanceof Map){archives.set(file,obj);continue}
       }catch{}
       const f={id,tail:'',days:new Map()}
@@ -160,9 +203,8 @@ async function prepareArchives(){
       src.on('error',e=>z.destroy(e))
       for await(const chunk of src.pipe(z))consume(f,chunk)
       if(f.tail)consume(f,Buffer.from('\n'))
-      for(const x of f.extra?.values()||[])x.files=new Set([...x.files].map(hashFile))
       archives.set(file,f)
-      try{fs.writeFileSync(cache,JSON.stringify(f,(_,v)=>v instanceof Map?{mapEntries:[...v]}:v instanceof Set?{setEntries:[...v]}:v))}catch{}
+      try{fs.writeFileSync(cache,pack(f))}catch{}
     }catch(e){console.warn('Archive unreadable',e.message)}
   }
 }
@@ -184,13 +226,18 @@ function stats(settings,page=0) {
   if(source==='claude'){
     const claude=require('./claude.cjs').load()
     logs=claude.loaded;skipped=claude.skipped
-  }else for(const file of logPaths()){
+  }else{
+    const paths=[...logPaths()]
+    tidy(paths)
+    for(const file of paths){
       const compressed=file.endsWith('.zst')
       if(compressed&&!process.argv.includes('--dashboard'))continue
       if(!compressed)try { read(file) } catch { skipped++; continue }
+      if(!compressed)keep(file,files.get(file))
       const f = compressed?archives.get(file):files.get(file)
       if(!f){skipped++;continue}
       logs.push(f)
+    }
   }
   for(const f of logs){
       if(process.argv.includes('--dashboard')) loaded.push(f)
@@ -203,7 +250,7 @@ function stats(settings,page=0) {
         if(settings.period!=='all' && day!==today) continue
         prompts+=x.prompts
         lines+=x.lines
-        for(const name of x.files) changed.add(f.id?name:hashFile(name))
+        for(const name of x.files) changed.add(name)
         for(const r of x.intervals) ranges.push(r)
       }
       latest = Math.max(latest,f.latest||0)

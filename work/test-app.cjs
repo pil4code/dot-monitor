@@ -79,6 +79,22 @@ proc.stdout.once('data',async b=>{
   const again=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const f=require('./claude.cjs').load().loaded;console.log(JSON.stringify(f.reduce((s,x)=>s+[...x.hours.values()].reduce((a,v)=>a+v[0],0),0)))"],
    {cwd:dir,env:{...process.env,LOCALAPPDATA:dir,CLAUDE_CONFIG_DIR:path.join(dir,'claude')}}))
   assert.equal(again,113000)
+  // A restart continues each Codex log where it stopped and must match a full read.
+  const home=path.join(dir,'resume'),log2=path.join(home,'sessions/a.jsonl')
+  fs.mkdirSync(path.dirname(log2),{recursive:true})
+  const total=n=>JSON.stringify({timestamp:now,type:'event_msg',payload:{type:'token_count',info:{total_token_usage:{total_tokens:n},last_token_usage:{input_tokens:10,output_tokens:n,total_tokens:n+10}}}})
+  const edit=JSON.stringify({timestamp:now,type:'event_msg',payload:{type:'item_completed',item:{type:'FileChange',status:'completed',changes:{'C:\\secret\\é.txt':{content:'a\nb\n'}}}}})
+  const text=Buffer.from([total(1),edit,total(2),edit,total(3)].join('\n')+'\n'),cut=text.indexOf('é')+1
+  const run=cache=>require('child_process').execFileSync(process.execPath,['-e',"process.argv.push('--dashboard');const f=require('./presence.cjs').stats({source:'codex',period:'all'}).loaded[0];console.log(JSON.stringify([[...f.days],[...f.hours],[...f.groups],[...f.extra].map(([d,x])=>[d,x.lines,[...x.files]]),f.end]))"],
+   {cwd:dir,encoding:'utf8',env:{...process.env,CODEX_HOME:home,LOCALAPPDATA:path.join(home,cache)}})
+  fs.writeFileSync(log2,text.subarray(0,cut));run('kept')
+  const saved2=()=>{const d=path.join(home,'kept/DotMonitor/live-v1');return fs.readdirSync(d).map(n=>fs.readFileSync(path.join(d,n),'utf8'))}
+  assert.equal(saved2().length,1);assert.doesNotMatch(saved2()[0],/secret/)
+  fs.appendFileSync(log2,text.subarray(cut));assert.equal(run('kept'),run('fresh1'));assert.equal(run('kept'),run('fresh1'))
+  // A log rewritten in place is read again from the start.
+  fs.writeFileSync(log2,[total(7),edit,total(8),edit,total(9),total(10)].join('\n')+'\n');assert.equal(run('kept'),run('fresh2'))
+  fs.writeFileSync(path.join(home,'kept/DotMonitor/live-v1',fs.readdirSync(path.join(home,'kept/DotMonitor/live-v1'))[0]),'{broken');assert.equal(run('kept'),run('fresh3'))
+  fs.renameSync(log2,path.join(home,'sessions/b.jsonl'));run('kept');assert.equal(saved2().length,1)
   const back=await (await change('codex')).json()
   assert.equal(back.prefs.theme,'Forest');assert.equal(back.prefs.look,'solar');assert.equal(back[1].sums[0],120)
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'settings.json'))).claude.theme,'Cream')

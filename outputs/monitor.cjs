@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 process.argv.push('--dashboard')
-const {stats,prepareArchives,hashFile,names}=require('./presence.cjs')
+const {stats,prepareArchives,names}=require('./presence.cjs')
 const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
 const options=require('./preferences.cjs')
@@ -61,7 +61,7 @@ function snapshot(source=prefs.source){
       for(const [date,x] of f.extra||[]){
         if(Date.parse(date)<from)continue
         prompts+=x.prompts;lines+=x.lines
-        for(const name of x.files)files.add(f.id?name:hashFile(name))
+        for(const name of x.files)files.add(name)
         for(const r of x.intervals)intervals.push(r)
       }
       if(f.start&&now-f.lastEvent<180000)intervals.push([f.start,now])

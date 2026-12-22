@@ -62,7 +62,7 @@ To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'p
 
 ## Data and privacy
 
-The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches archive summaries, including folder labels, under LocalAppData/DotMonitor. Claude Code logs are read from CLAUDE_CONFIG_DIR or the current user's .claude directory. Claude Code deletes old logs, so numeric totals, folder labels and hashed file names are kept in the same cache. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
+The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches summaries of current and archived logs under LocalAppData/DotMonitor, with folder labels, model names and hashed file names but no prompt text. Claude Code logs are read from CLAUDE_CONFIG_DIR or the current user's .claude directory. Claude Code deletes old logs, so numeric totals, folder labels and hashed file names are kept in the same cache. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
 
 Discord sharing is off on new installs. Project names, prompts and source code stay local. Automatic update checks contact GitHub for release metadata and can be disabled. Installing an update requires approval and a matching GitHub asset checksum. Settings stay beside the executable. Uninstalling may leave settings and local caches on disk.
 

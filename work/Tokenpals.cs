@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.2.1";
+ const string VersionText="1.3.0";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -70,7 +70,7 @@ class MonitorForm:Form {
    label.Font=new Font("Segoe UI",label==usage?17:10,label==usage?FontStyle.Bold:FontStyle.Regular);
    box.Controls.Add(label);y+=label.Height;
   }
-  heading.ForeColor=Color.FromArgb(189,168,255);heading.Text="DOT MONITOR   /   TODAY";
+  heading.ForeColor=Color.FromArgb(189,168,255);heading.Text="TOKENPALS   /   TODAY";
   usage.Text="Reading history…";
   connection.ForeColor=Color.FromArgb(131,239,215);
   open.Text="Open dashboard";open.FlatStyle=FlatStyle.Flat;open.BackColor=Color.FromArgb(61,51,99);
@@ -100,14 +100,28 @@ class MonitorForm:Form {
  System.Windows.Forms.Timer wakeTimer=new System.Windows.Forms.Timer();
  bool silent=Array.IndexOf(Environment.GetCommandLineArgs(),"--tray")>=0;
  WebView2 web=new WebView2();
+ const string RunPath=@"Software\Microsoft\Windows\CurrentVersion\Run";
+ static string Home{get{return Path.GetDirectoryName(Application.ExecutablePath);}}
+ static string StartupCommand{get{return "\""+Path.Combine(Home,"Tokenpals.exe")+"\" --tray";}}
+ // Releases up to 1.2.1 were called Dot Monitor and registered startup under that name.
+ static void MoveStartup(){
+  try{
+   using(var key=Registry.CurrentUser.OpenSubKey(RunPath,true)){
+    if(key==null||(string)key.GetValue("Dot Monitor")!="\""+Path.Combine(Home,"Dot Monitor.exe")+"\" --tray")return;
+    key.SetValue("Tokenpals",StartupCommand);key.DeleteValue("Dot Monitor",false);
+   }
+  }catch(Exception){}
+ }
  [STAThread] static void Main(){
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   if(Array.IndexOf(Environment.GetCommandLineArgs(),"--remove-startup")>=0){
-   using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
-    if(key!=null&&(string)key.GetValue("Dot Monitor")=="\""+Application.ExecutablePath+"\" --tray")key.DeleteValue("Dot Monitor",false);
+   MoveStartup();
+   using(var key=Registry.CurrentUser.OpenSubKey(RunPath,true)){
+    if(key!=null&&(string)key.GetValue("Tokenpals")==StartupCommand)key.DeleteValue("Tokenpals",false);
    }
    return;
   }
+  MoveStartup();
   bool first;
   guard=new Mutex(true,@"Local\Pil4code.DotMonitor.Instance",out first);
   wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Pil4code.DotMonitor.Show");
@@ -130,11 +144,11 @@ class MonitorForm:Form {
   }
   if(msg=="update"){CheckUpdate(true);return;}
   try{
-   using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
-    var cmd="\""+Application.ExecutablePath+"\" --tray";
-    if(msg=="startup:1")key.SetValue("Dot Monitor",cmd);
-    if(msg=="startup:0" && (string)key.GetValue("Dot Monitor")==cmd)key.DeleteValue("Dot Monitor",false);
-    Say("startup:"+((string)key.GetValue("Dot Monitor")==cmd?"1":"0"));
+   using(var key=Registry.CurrentUser.CreateSubKey(RunPath)){
+    var cmd=StartupCommand;
+    if(msg=="startup:1")key.SetValue("Tokenpals",cmd);
+    if(msg=="startup:0" && (string)key.GetValue("Tokenpals")==cmd)key.DeleteValue("Tokenpals",false);
+    Say("startup:"+((string)key.GetValue("Tokenpals")==cmd?"1":"0"));
    }
   }catch(Exception ex){MessageBox.Show(ex.Message,"Startup setting");}
  }
@@ -143,19 +157,21 @@ class MonitorForm:Form {
   checking=true;nextCheck=DateTime.UtcNow.AddDays(1);
   try{
    using(var client=new WebClient()){
-    client.Headers["User-Agent"]="DotMonitor/"+VersionText;
+    client.Headers["User-Agent"]="Tokenpals/"+VersionText;
     var json=await client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/dot-monitor/releases/latest");
     dynamic release=new JavaScriptSerializer().DeserializeObject(json);
     string tag=release["tag_name"];
     if(new Version(tag.TrimStart('v'))<=new Version(VersionText)){Say("Up to date · "+VersionText);return;}
     Say("Available · "+tag);
-    if(!manual&&!Visible){tray.ShowBalloonTip(5000,"Dot Monitor "+tag,"Open Settings to install the update.",ToolTipIcon.Info);return;}
+    if(!manual&&!Visible){tray.ShowBalloonTip(5000,"Tokenpals "+tag,"Open Settings to install the update.",ToolTipIcon.Info);return;}
     foreach(dynamic asset in release["assets"]){
      string name=asset["name"];
-     if(name!="DotMonitor-Setup.exe")continue;
+     if(name!="Tokenpals-Setup.exe")continue;
      string url=asset["browser_download_url"],digest=asset["digest"];
-     if(url!="https://github.com/pil4code/dot-monitor/releases/download/"+tag+"/"+name||digest==null||!digest.StartsWith("sha256:"))throw new Exception();
-     if(MessageBox.Show("Download and install "+tag+" from pil4code/dot-monitor on GitHub? Dot Monitor will close.","Dot Monitor update",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+     string path="/releases/download/"+tag+"/"+name;
+     // The repository may be renamed after the app.
+     if((url!="https://github.com/pil4code/dot-monitor"+path&&url!="https://github.com/pil4code/tokenpals"+path)||digest==null||!digest.StartsWith("sha256:"))throw new Exception();
+     if(MessageBox.Show("Download and install "+tag+" from pil4code on GitHub? Tokenpals will close.","Tokenpals update",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
      string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","Updates",Guid.NewGuid().ToString("N"));
      Directory.CreateDirectory(dir);
      string target=Path.Combine(dir,name);
@@ -196,7 +212,7 @@ class MonitorForm:Form {
   }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}
  }
  MonitorForm(){
-  Text="Dot Monitor"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+  Text="Tokenpals"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
   StartPosition=FormStartPosition.CenterScreen;
   BackColor=Color.FromArgb(12,13,19);
   var area=Screen.PrimaryScreen.WorkingArea;
@@ -204,10 +220,10 @@ class MonitorForm:Form {
   Size=new Size(Math.Min(area.Width,(int)(1190*scale)),Math.Min(area.Height,(int)(910*scale)));
   MinimumSize=new Size(480,440);
   web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
-  tray.Icon=Icon;tray.Text="Dot Monitor";tray.ContextMenuStrip=menu;
+  tray.Icon=Icon;tray.Text="Tokenpals";tray.ContextMenuStrip=menu;
   foreach(string s in new[]{"Reading history…","Today","Discord"})menu.Items.Add(s).Enabled=false;
   menu.Items.Add(new ToolStripSeparator());
-  menu.Items.Add("Open Dot Monitor",null,delegate{Restore();});
+  menu.Items.Add("Open Tokenpals",null,delegate{Restore();});
   menu.Items.Add("Check for updates",null,delegate{Restore();CheckUpdate(true);});
   menu.Items.Add("Exit",null,delegate{quit=true;Close();});
   SetupSummary(scale);tray.Visible=true;
@@ -236,6 +252,6 @@ class MonitorForm:Form {
    web.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri==url)return;e.Cancel=true;if(e.IsUserInitiated&&e.Uri.StartsWith("https://platform.claude.com/"))Process.Start(e.Uri);};
    web.CoreWebView2.WebMessageReceived+=(s,e)=>{if(e.Source==url)Settings(e.TryGetWebMessageAsString());};
    web.CoreWebView2.Navigate(url);
-  }catch(Exception ex){MessageBox.Show(ex.Message,"Dot Monitor");quit=true;Close();}
+  }catch(Exception ex){MessageBox.Show(ex.Message,"Tokenpals");quit=true;Close();}
  }
 }

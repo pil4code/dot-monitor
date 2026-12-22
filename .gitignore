@@ -16,10 +16,10 @@
 !/outputs/*.gif
 !/outputs/Dot.ico
 !/outputs/Start.cmd
-!/outputs/Dot Monitor.vbs
+!/outputs/Tokenpals.vbs
 !/work/
 /work/*
-!/work/DotMonitor.cs
+!/work/Tokenpals.cs
 !/work/dot.py
 !/work/clawd.py
 !/work/clear.py

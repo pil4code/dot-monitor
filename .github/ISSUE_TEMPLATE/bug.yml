@@ -8,7 +8,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Dot Monitor and Windows versions
+      label: Tokenpals and Windows versions
     validations:
       required: true
   - type: textarea

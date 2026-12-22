@@ -1,23 +1,25 @@
-# Dot Monitor
+# Tokenpals
+
+*Formerly Dot Monitor. Updating keeps your settings and history.*
 
 ![Windows build](https://github.com/pil4code/dot-monitor/actions/workflows/windows.yml/badge.svg)
 [![Latest release](https://img.shields.io/github/v/release/pil4code/dot-monitor)](https://github.com/pil4code/dot-monitor/releases/latest)
 
-See where your Codex and Claude Code tokens go. Dot Monitor reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
+See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
 
 **[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/DotMonitor-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
 
-![Dot Monitor overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/overview.png)
+![Tokenpals overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/overview.png)
 
 ## Install
 
 1. Download the installer above. It includes Node.js and installs for your Windows account. The installer is unsigned. A SHA-256 checksum is available on the release page.
-2. Run setup and open Dot Monitor. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
+2. Run setup and open Tokenpals. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
 3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click Dot in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
 
 ## Switch between Codex and Claude
 
-Use the two large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Dot Monitor remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
+Use the two large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Tokenpals remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
 
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
@@ -32,7 +34,7 @@ Screenshots use synthetic data. Calendar comparisons show the current partial da
 
 ## Share with Discord
 
-Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Dot Monitor open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
+Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Tokenpals open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
 
 Claude usage shares through the same application and appears as Claude. You can also save a separate application ID while **Claude** is selected.
 
@@ -49,8 +51,8 @@ This independent community project has no affiliation with OpenAI, Anthropic or 
 ## Build from source
 
 1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex or Claude Code needs to have run locally for activity to appear.
-2. [Download the source ZIP](https://github.com/pil4code/dot-monitor/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Dot Monitor before rebuilding.
-3. Open **outputs/Dot Monitor.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
+2. [Download the source ZIP](https://github.com/pil4code/dot-monitor/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Tokenpals before rebuilding.
+3. Open **outputs/Tokenpals.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
 
 To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'path\to\ISCC.exe'`. The script expects a Windows Node distribution with its LICENSE next to node.exe.
 
@@ -70,19 +72,19 @@ Claude costs use the [standard Claude API prices](https://platform.claude.com/do
 
 ## License and artwork
 
-The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Dot Monitor with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. The Clawd animations are fan art of Anthropic's Claude Code mascot, drawn for this project with Claude, and are also excluded from the MIT grant. You can use the bundled artwork when running Dot Monitor. Third-party components retain their own licenses.
+The [MIT license](LICENSE) covers the project code and documentation. Dot pixel animations and the icon were created for pil4code’s Tokenpals with Codex, based on the ChatGPT Dot avatar. The artwork is credited separately and excluded from the MIT grant. The Clawd animations are fan art of Anthropic's Claude Code mascot, drawn for this project with Claude, and are also excluded from the MIT grant. You can use the bundled artwork when running Tokenpals. Third-party components retain their own licenses.
 ## Weekly cards and usage forecasts
 
-Press **Ctrl + Shift + F9** anywhere while Dot Monitor is running to bring it forward. Press again while focused to hide it in the tray. **Settings → Windows → Global shortcut** lets you choose Ctrl + Shift with F6 through F11 or turn it off. Changes save immediately for your Windows user. If another app owns a key, your previous binding stays active.
+Press **Ctrl + Shift + F9** anywhere while Tokenpals is running to bring it forward. Press again while focused to hide it in the tray. **Settings → Windows → Global shortcut** lets you choose Ctrl + Shift with F6 through F11 or turn it off. Changes save immediately for your Windows user. If another app owns a key, your previous binding stays active.
 
 Single-click the Windows tray icon for live totals and Discord status. Double-click to open the dashboard or right-click for the menu. In **Settings**, preview and save Dot's dashboard color. Mint unlocks after one prompt, Rose after 100, Solar after a seven-day streak and Nova after one billion tokens. Unlocks follow available history.
 
 Open **Wrapped** to save a PNG for the most recent seven local calendar days, including today. Review the top model and estimated cost before sharing. The GitHub SVG shows only the date, weekly tokens, prompts, active days and relative daily bars.
 
-Add `dot-monitor.svg` to your GitHub profile repository and put `![Codex activity](./dot-monitor.svg)` in its README. For automatic local refreshes, schedule this PowerShell command in Windows Task Scheduler with your profile checkout as the working directory. It replaces `dot-monitor.svg` there. Review and push changes to publish them.
+Add `tokenpals.svg` to your GitHub profile repository and put `![Codex activity](./tokenpals.svg)` in its README. For automatic local refreshes, schedule this PowerShell command (use `Programs\Dot Monitor` if you first installed it under that name) in Windows Task Scheduler with your profile checkout as the working directory. It replaces `tokenpals.svg` there. Review and push changes to publish them.
 
 ```powershell
-$app = Join-Path $env:LOCALAPPDATA 'Programs\Dot Monitor'
+$app = Join-Path $env:LOCALAPPDATA 'Programs\Tokenpals'
 & "$app\node.exe" "$app\monitor.cjs" --profile
 ```
 

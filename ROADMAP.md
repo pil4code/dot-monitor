@@ -1,9 +1,13 @@
-# Dot Monitor roadmap
+# Tokenpals roadmap
 
 ## Daily challenge
 
-- [x] Day 1 · Configurable global shortcut to show, focus or hide Dot Monitor
+- [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [ ] Day 2 · Compact always-on-top mode
+
+## Changed in 1.3
+
+- Dot Monitor is now called Tokenpals
 
 ## Added in 1.2
 

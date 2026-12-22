@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dot Monitor</title><link rel="icon" href="ready.gif">
+<title>Tokenpals</title><link rel="icon" href="ready.gif">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0c0d13;color:#f3f3fa;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1320px;margin:auto;padding:24px 4%}header,.row,nav,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -113,7 +113,7 @@ body[data-theme=Daylight] .live,body[data-theme=Cream] .live{color:#1f7a55}
 body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-color:var(--edge)}
 </style>
 <main>
-<header><nav><img class="logo" src="ready.gif" alt=""><h1>Dot Monitor</h1></nav>
+<header><nav><img class="logo" src="ready.gif" alt=""><h1>Tokenpals</h1></nav>
 <nav><div class="live" id="sync">Reading logs…</div><div class="switch" id="range"><button value="1">Today</button><button value="7">7 days</button><button value="30">30 days</button><button class="active" value="0">All time</button></div></nav></header>
 <div id="source" role="group" aria-label="Choose whose usage to show"><button value="codex" class="active"><img src="ready.gif" alt=""><span><b>Codex</b><small>with Dot</small></span><i>Showing</i></button><button value="claude"><img src="clawd-ready.gif" alt=""><span><b>Claude</b><small>with Clawd</small></span><i>Switch</i></button></div>
 <nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="wrapped">Wrapped</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
@@ -154,9 +154,9 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <small>Rolling seven days, including today. Cost is an API estimate.</small></section>
 <section><h3>GitHub profile</h3>
 <img id="githubCard" style="width:100%" alt="Seven days of activity">
-<p><a class="primary" style="display:inline-block;border-radius:10px;text-decoration:none" href="profile.svg" download="dot-monitor.svg">Save SVG</a></p>
+<p><a class="primary" style="display:inline-block;border-radius:10px;text-decoration:none" href="profile.svg" download="tokenpals.svg">Save SVG</a></p>
 <p>Add the SVG to your profile repository beside README.md. Paste this line into the README.</p>
-<input id="markdown" readonly style="width:100%;max-width:100%" onclick="this.select()" aria-label="GitHub Markdown" value="![Codex activity](./dot-monitor.svg)">
+<input id="markdown" readonly style="width:100%;max-width:100%" onclick="this.select()" aria-label="GitHub Markdown" value="![Codex activity](./tokenpals.svg)">
 <p class="fine">Shares the date, weekly tokens, prompts, active days and relative daily usage. Nothing uploads automatically. See the project README for scheduled refreshes.</p></section></div>
 <div id="discord" class="duo" hidden>
 <section><h2>Discord Rich Presence</h2>
@@ -195,13 +195,13 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Dot Monitor 1.2.1</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 1.3.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
 <footer><span id="foot">Local history</span><span id="date"></span></footer>
 <details><summary>How these numbers are calculated</summary>
-<div id="aboutClaude" hidden>Claude usage comes from Claude Code logs on this PC, including subagents. Chats on claude.ai are not included. Each reply is counted once, even when a session is resumed. Claude Code deletes old logs, so Dot Monitor keeps numeric totals from the first time it reads them. Claude Code does not log plan limits. Input includes cache writes and cache reads.<br>Costs use standard <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude API prices</a> for each model, including cache, fast mode and US-only rates. This excludes tool fees and does not represent a subscription bill.</div><div id="aboutCodex">All time includes regular and compressed Codex logs on this PC, including archived sessions and automatic reviews. Local counts can differ from the account dashboard. Days follow your local clock. Coding time combines overlapping task intervals. File and added line counts come from completed Codex file edits. Cached input is included in total input. The model shown is the most recent logged model excluding automatic reviews.
+<div id="aboutClaude" hidden>Claude usage comes from Claude Code logs on this PC, including subagents. Chats on claude.ai are not included. Each reply is counted once, even when a session is resumed. Claude Code deletes old logs, so Tokenpals keeps numeric totals from the first time it reads them. Claude Code does not log plan limits. Input includes cache writes and cache reads.<br>Costs use standard <a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude API prices</a> for each model, including cache, fast mode and US-only rates. This excludes tool fees and does not represent a subscription bill.</div><div id="aboutCodex">All time includes regular and compressed Codex logs on this PC, including archived sessions and automatic reviews. Local counts can differ from the account dashboard. Days follow your local clock. Coding time combines overlapping task intervals. File and added line counts come from completed Codex file edits. Cached input is included in total input. The model shown is the most recent logged model excluding automatic reviews.
 <br>The calendar uses its own year selector. Local streaks and peak day cover all local history. A day counts if it has at least one token. A streak through yesterday stays current until today ends. Color intensity is relative to the busiest day of the selected year. The profile record is a saved snapshot from your screenshot. It includes workspace activity from Work and Codex and does not sync automatically.
 <br>Cost estimates use GPT-6.3 Astra standard API prices for all logged usage, including automatic reviews. Per million tokens, regular input costs $8, cached input $0.40, 30-minute cache writes $10 and output $40. Above 272,000 input tokens per request the rates are $16, $0.80, $20 and $60. This excludes tool fees and does not represent a subscription bill.</div></details>
 </main>
@@ -261,7 +261,7 @@ function dress(){
  el('lookPreview').alt=brand.pet+' in the selected color'
  for(const o of el('activityType').options)o.textContent=o.value[0].toUpperCase()+o.value.slice(1)+(o.value==='listening'?' to ':' ')+brand.name
  el('theme').replaceChildren(...Object.keys(brand.themes).map(n=>new Option(n,n)))
- el('markdown').value='!['+brand.name+' activity](./dot-monitor.svg)'
+ el('markdown').value='!['+brand.name+' activity](./tokenpals.svg)'
  el('appHint').textContent=brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
  el('limitNote').hidden=brand===brands.claude
  el('aboutClaude').hidden=brand!==brands.claude;el('aboutCodex').hidden=brand===brands.claude
@@ -404,7 +404,7 @@ native?.addEventListener('message',e=>{
    const [,key,warning]=e.data.split(':')
    el('shortcut').disabled=false
    el('shortcut').value=key
-   el('shortcutNote').textContent=warning||'Show or focus Dot Monitor. Press again to hide. Changes save immediately.'
+   el('shortcutNote').textContent=warning||'Show or focus Tokenpals. Press again to hide. Changes save immediately.'
    return
  }
  if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
@@ -513,7 +513,7 @@ function wrapped(){
    const x=60+i%2*435,y=776+Math.floor(i/2)*130
    label(k,x,y,26,lilac);label(v,x,y+58,44,'white',405)
  })
- label('DOT MONITOR    ✦    '+brand.name.toUpperCase(),60,1040,24,mint)
+ label('TOKENPALS    ✦    '+brand.name.toUpperCase(),60,1040,24,mint)
  el('githubCard').src='profile.svg?'+data.source
 }
 el('dot').addEventListener('load',()=>{if(data&&!el('wrapped').hidden)wrapped()})
@@ -565,7 +565,7 @@ function render(){
  el('mix').innerHTML=rows(parts,fmt);el('price').textContent=money(s[4])
  el('costs').innerHTML=rows([s[5],Math.max(0,s[4]-s[5]-s[6]),s[6]],money)
  el('foot').textContent=(days?'':'Since '+new Date(r.from).toLocaleDateString('en-US',{dateStyle:'medium'})+' · ')+fmt(r.sessions)+' local sessions · '+fmt(s[1])+' input tokens'+(data.skipped?' · '+data.skipped+' unreadable logs':'')
- document.title='Dot Monitor · '+brand.name+' · '+fmt(s[0])+' tokens · '+(days===0?'All time':days===1?'Today':days+' days')
+ document.title='Tokenpals · '+brand.name+' · '+fmt(s[0])+' tokens · '+(days===0?'All time':days===1?'Today':days+' days')
  el('date').textContent=new Date(data.now).toLocaleString()
 }
 for(const id of ['range','measure'])el(id).onclick=e=>{
@@ -582,7 +582,7 @@ async function update(){
   if(asked===turn){data=next;render()}
   el('sync').textContent='Live'
  }
- catch{el('sync').textContent='Offline · reopen Dot Monitor'}
+ catch{el('sync').textContent='Offline · reopen Tokenpals'}
  setTimeout(update,15000)
 }
 update()

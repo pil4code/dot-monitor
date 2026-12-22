@@ -31,6 +31,6 @@ jobs:
           .\package.ps1 -Compiler $iscc.FullName
       - uses: actions/upload-artifact@v4
         with:
-          name: DotMonitor-Windows-x64
-          path: work/dist/DotMonitor-Setup.exe
+          name: Tokenpals-Windows-x64
+          path: work/dist/Tokenpals-Setup.exe
           if-no-files-found: error

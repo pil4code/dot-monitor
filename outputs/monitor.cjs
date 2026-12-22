@@ -115,7 +115,7 @@ function profileCard(d){
   <text x="28" y="36" fill="${label}" font-size="13" letter-spacing="2">${claude?'CLAUDE':'CODEX'}  /  LAST 7 DAYS</text>
   <text x="28" y="84" font-size="30" font-weight="700">${r.sums[0].toLocaleString('en-US')} tokens</text>
   <text x="28" y="114" font-size="16">${r.prompts} prompts · ${values.filter(Boolean).length} active days</text>
-  <text x="28" y="144" fill="#aaaac4" font-size="12">Dot Monitor · ${new Date(d.now).toLocaleDateString('en-US',{dateStyle:'medium'})}</text>
+  <text x="28" y="144" fill="#aaaac4" font-size="12">Tokenpals · ${new Date(d.now).toLocaleDateString('en-US',{dateStyle:'medium'})}</text>
   ${bars}</g></svg>`
 }
 async function test(){
@@ -203,7 +203,7 @@ const server=http.createServer(async(req,res)=>{
 let host
 if(require.main!==module)module.exports={profileCard}
 else if(process.argv.includes('--profile')){
-  prepareArchives().then(()=>fs.writeFileSync('dot-monitor.svg',profileCard(snapshot(process.argv.includes('--claude')?'claude':'codex'))))
+  prepareArchives().then(()=>fs.writeFileSync(fs.existsSync('dot-monitor.svg')?'dot-monitor.svg':'tokenpals.svg',profileCard(snapshot(process.argv.includes('--claude')?'claude':'codex'))))
 }else if(process.argv.includes('--test'))test()
 else server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port

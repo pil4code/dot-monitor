@@ -28,6 +28,19 @@ for(const [activityType,type] of [['playing',0],['listening',2],['watching',3]])
   socket.emit('data',b)
   assert.equal(sent.at(-1).args.activity.type,type)
 }
+const prefs=require('../outputs/preferences.cjs'),id='123456789012345678',other='223456789012345678'
+assert.equal(prefs.discordId(prefs.validate({applicationId:id,source:'claude'})),id)
+assert.equal(prefs.discordId(prefs.validate({applicationId:id,source:'claude',claude:{applicationId:other}})),other)
+assert.equal(prefs.discordId(prefs.validate({applicationId:id,claude:{applicationId:other}})),id)
+for(const [source,name] of [['codex','Codex'],['claude','Claude']]){
+  const socket=new EventEmitter()
+  net.createConnection=()=>socket
+  socket.setTimeout=()=>{};socket.write=s.write
+  connect(prefs.validate({source,idleMinutes:0}),0,{read:()=>({status:'ready',pages:['Test']})})
+  socket.emit('data',b)
+  const {activity}=sent.at(-1).args
+  assert.equal(activity.name,name);assert.equal(activity.assets.large_text,name+' - ready')
+}
 const {claudeCost,modelName}=require('../outputs/claude.cjs')
 const million={input_tokens:1e6}
 for(const [model,price] of [['claude-opus-5-6',4],['claude-opus-5',5],['claude-opus-4-8',5],['claude-opus-4-5-20251101',5],['claude-opus-4-1-20250805',15],['claude-opus-4-20250514',15],

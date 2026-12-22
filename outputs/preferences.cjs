@@ -39,7 +39,9 @@ function save(p){
 const own=['applicationId','theme','accent','look']
 const pick=p=>Object.fromEntries(own.map(k=>[k,p[k]]))
 function view({claude,...p}){return p.source==='claude'?{...p,...claude}:p}
+// One Discord application is enough, because the activity carries its own name.
+const discordId=p=>view(p).applicationId||p.applicationId||p.claude.applicationId
 function merge(now,p){
   return now.source==='claude'?{...p,...pick(now),source:now.source,claude:pick(p)}:{...p,source:now.source,claude:now.claude}
 }
-module.exports={load,save,validate,view,merge}
+module.exports={load,save,validate,view,merge,discordId}

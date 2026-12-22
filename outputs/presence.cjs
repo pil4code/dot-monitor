@@ -225,7 +225,7 @@ function stats(settings,page=0) {
     changed.size+' files '+period+' | +'+lines.toLocaleString('en-US')+' lines',
     prompts+' prompts '+period+' | '+duration+' coding']
   if(settings.showSplit) pages.push(fmt(sums[1])+' input | '+fmt(sums[2])+' output')
-  const activity={type:discordType(settings),details:pages[page%pages.length],state:context?.label,
+  const activity={name:names[source],type:discordType(settings),details:pages[page%pages.length],state:context?.label,
     assets:{large_image:status==='ready' && settings.idleIcon || settings.icon?.replace('{status}',mascot(source,status)),large_text:names[source]+' - '+status},timestamps:{start:Math.floor(launched/1000)}}
   return {activity,latest:Math.max(latest,recent),cached,pages,loaded,status,skipped,completed:loaded.reduce((a,f)=>Math.max(a,f.completed||0),0)}
 }
@@ -247,7 +247,7 @@ function connect(settings,index=0,live=null) {
     if(live){
       const {pages,status,model}=snapshot
       const caption=settings.captions[status]||(settings.showModel?model:undefined)
-      activity={type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
+      activity={name:names[settings.source]||'Codex',type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
         assets:{large_image:settings.icon.replace('{status}',mascot(settings.source,status)),large_text:(names[settings.source]||'Codex')+' - '+status},
         timestamps:settings.timer?{start:Math.floor(launched/1000)}:undefined}
     }

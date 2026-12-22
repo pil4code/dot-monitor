@@ -137,10 +137,8 @@ function discord(){
   if(live){live.stopped=true;clearTimeout(live.retry);live.socket?.destroy();live=null}
   if(!prefs.enabled)return
   const own=options.view(prefs)
-  // Discord shows the application's name, so never publish one tool's stats under the other's app.
-  if(!own.applicationId){live={state:'Add your '+names[prefs.source]+' application ID'};return}
   live={read:()=>data,state:'Connecting'}
-  require('./presence.cjs').connect(own,0,live)
+  require('./presence.cjs').connect({...own,applicationId:options.discordId(prefs)},0,live)
 }
 async function refresh(){
   if(!reading)reading=prepareArchives().then(()=>{
@@ -189,7 +187,7 @@ const server=http.createServer(async(req,res)=>{
       if(!data)await refresh()
       res.setHeader('Content-Type','image/svg+xml')
       res.end(profileCard(data))
-    }else if(['','working.gif','thinking.gif','ready.gif','clawd-working.gif','clawd-thinking.gif','clawd-ready.gif'].includes(key)){
+    }else if(!key||/^(clawd-)?(working|thinking|ready)(-clear)?\.gif$/.test(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))
     }else res.writeHead(404).end()

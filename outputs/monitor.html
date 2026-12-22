@@ -13,7 +13,7 @@ button:hover{color:white}button.active{background:#36354a;color:#fff}button:focu
 section,.tile{background:#161720;border:1px solid #2a2b38;border-radius:19px;padding:22px;min-width:0}
 .pet{position:relative;overflow:hidden;background:#0c0d13;text-align:center;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:290px}
 #sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
-#dot{width:174px;image-rendering:pixelated;mix-blend-mode:screen;filter:brightness(1.055) contrast(1.13)}
+#dot{width:174px;image-rendering:pixelated;filter:brightness(1.055) contrast(1.13)}
 #status{font-size:18px;font-weight:600;letter-spacing:-.4px}#model{color:#c3bdde;margin-top:6px;font-size:13px}
 .live{font-size:12px;color:#a8eacb;display:flex;gap:7px;align-items:center}.live:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px #69ffbc55}
 .metric{font-size:39px;font-weight:600;letter-spacing:-1.7px;margin:3px 0 0}.sub{color:#989aaa;font-size:13px}
@@ -81,7 +81,7 @@ body[data-look=mint]{--glow:#44ffd2;--tint:sepia(.55) hue-rotate(106deg)}
 body[data-look=rose]{--glow:#ff689c;--tint:sepia(.6) hue-rotate(288deg)}
 body[data-look=solar]{--glow:#ffbd45;--tint:sepia(.85) saturate(2)}
 body[data-look=nova]{--glow:#a878ff;--tint:sepia(.6) hue-rotate(205deg) saturate(2)}
-body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(1.13);image-rendering:pixelated;mix-blend-mode:screen}
+body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(1.13);image-rendering:pixelated}
 .pet:before,.fitting:before{position:absolute;content:"";width:220px;height:220px;background:radial-gradient(var(--glow,transparent),transparent 68%);opacity:.47;pointer-events:none}
 .fitting{display:grid;place-items:center;background:#101122;border-radius:12px;overflow:hidden;position:relative}
 #badges progress{accent-color:var(--accent);display:block;width:100%}
@@ -115,7 +115,7 @@ body[data-source=claude] .fitting{background:#171513}
 <div class="grid">
 <section><div class="row"><h2 id="title">Token usage</h2><div class="switch" id="measure"><button class="active" value="0">Tokens</button><button value="4">Est. cost</button></div></div>
 <div class="metric" id="total">—</div><div id="legend">Loading local history…</div><div id="chart"></div></section>
-<section class="pet"><canvas id="sky" width="200" height="170"></canvas><img id="dot" src="ready.gif" alt="Dot"><div id="status">Getting ready</div><div id="model"></div></section>
+<section class="pet"><canvas id="sky" width="200" height="170"></canvas><img id="dot" src="ready-clear.gif" alt="Dot"><div id="status">Getting ready</div><div id="model"></div></section>
 </div>
 <div class="tiles" id="tiles"></div>
 <section id="activity">
@@ -175,7 +175,7 @@ body[data-source=claude] .fitting{background:#171513}
 <label class="field">Accent<input type="color" id="accent"></label>
 <p class="fine">Changes preview immediately. Save to keep them.</p>
 <h3><span class="pet-name">Dot</span>’s wardrobe</h3>
-<div class="fitting"><img width="142" id="lookPreview" src="ready.gif" alt="Dot in the selected color"></div>
+<div class="fitting"><img width="142" id="lookPreview" src="ready-clear.gif" alt="Dot in the selected color"></div>
 <label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
 <section><h2>Windows</h2>
 <label class="field">Global shortcut<select id="shortcut" disabled>
@@ -189,7 +189,7 @@ body[data-source=claude] .fitting{background:#171513}
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Dot Monitor 1.2.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Dot Monitor 1.2.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -250,14 +250,14 @@ function dress(){
    b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);b.querySelector('i').textContent=on?'Showing':'Switch'
  }
  for(const n of document.querySelectorAll('.tool'))n.textContent=brand.name
- document.querySelector('.logo').src=document.querySelector('link[rel=icon]').href=el('lookPreview').src=gif('ready')
+ document.querySelector('.logo').src=document.querySelector('link[rel=icon]').href=gif('ready');el('lookPreview').src=gif('ready-clear')
  for(const n of document.querySelectorAll('.pet-name'))n.textContent=brand.pet
  el('dot').alt=el('previewPet').alt=brand.pet
  el('lookPreview').alt=brand.pet+' in the selected color'
  for(const o of el('activityType').options)o.textContent=o.value[0].toUpperCase()+o.value.slice(1)+(o.value==='listening'?' to ':' ')+brand.name
  el('theme').replaceChildren(...Object.keys(brand.themes).map(n=>new Option(n,n)))
  el('markdown').value='!['+brand.name+' activity](./dot-monitor.svg)'
- el('appHint').textContent='Discord shows your application’s name, so create one named '+brand.name+' and paste its ID here. '+(brand===brands.claude?'Codex':'Claude')+' keeps its own ID.'
+ el('appHint').textContent=brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
  el('limitNote').hidden=brand===brands.claude
  el('aboutClaude').hidden=brand!==brands.claude;el('aboutCodex').hidden=brand===brands.claude
  el('year').replaceChildren();calKey='';initialized=false;el('saveMsg').textContent=''
@@ -488,7 +488,7 @@ function wrapped(){
  label(brand.pet.toUpperCase()+'   /   WRAPPED',60,90,32,mint)
  label(date(ps[0].t)+' – '+date(data.now),60,148,34,lilac)
  const img=el('dot')
- if(img.naturalWidth){c.imageSmoothingEnabled=false;c.globalCompositeOperation='screen';c.drawImage(img,690,0,226,226);c.globalCompositeOperation='source-over'}
+ if(img.naturalWidth){c.imageSmoothingEnabled=false;c.drawImage(img,690,0,226,226)}
  label(fmt(r.sums[0]),55,313,112)
  label('tokens this week',60,370,40,lilac)
  const peak=Math.max(1,...ps.map(p=>p.v[0]))
@@ -531,7 +531,7 @@ function render(){
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt
  el('title').textContent=(usd?'Estimated API cost':'Token usage')+(days?'':' · All time (local)')
  el('total').textContent=format(s[metric])
- el('dot').getAttribute('src')===gif(data.status)||el('dot').setAttribute('src',gif(data.status))
+ el('dot').getAttribute('src')===gif(data.status+'-clear')||el('dot').setAttribute('src',gif(data.status+'-clear'))
  el('status').textContent=brand.name+' · '+({working:'Working',ready:'Ready',thinking:'Thinking'}[data.status])
  el('model').textContent=data.model||'No model recorded'
  const minutes=Math.floor(r.ms/60000)

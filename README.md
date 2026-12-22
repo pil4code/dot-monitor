@@ -34,7 +34,7 @@ Screenshots use synthetic data. Calendar comparisons show the current partial da
 
 Create an application named Codex in the [Discord Developer Portal](https://discord.com/developers/applications). In Dot Monitor open **Discord**, paste the public application ID, choose your cards, enable sharing and save. Keep Discord desktop running. No client secret or bot token is needed.
 
-Discord shows the application's name. To share Claude usage, create a second application named Claude, switch to **Claude** in Dot Monitor and save its ID there. Until then nothing is shared while Claude is selected.
+Claude usage shares through the same application and appears as Claude. You can also save a separate application ID while **Claude** is selected.
 
 | Working | Thinking | Ready |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ Claude costs use the [standard Claude API prices](https://platform.claude.com/do
 
 - Run `node work/check.cjs` for pricing and simulated Discord checks.
 - Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview. Add a tab and `claude` for the Claude side, such as `node work/render.cjs overview claude`.
-- Regenerate artwork with `python work/dot.py` and `python work/clawd.py` from the repository root with Pillow installed.
+- Regenerate artwork with `python work/dot.py` and `python work/clawd.py`, then `python work/clear.py` for the transparent dashboard copies, from the repository root with Pillow installed.
 
 ## License and artwork
 

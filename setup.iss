@@ -17,6 +17,8 @@ Compression=lzma2/fast
 SolidCompression=yes
 DisableProgramGroupPage=yes
 UsePreviousAppDir=yes
+; Tells Windows to reload icons, so shortcuts and pins do not keep an old one.
+ChangesAssociations=yes
 AppMutex=Local\Pil4code.DotMonitor.Instance
 [Files]
 Source: "work\package\*"; DestDir: "{app}"; Flags: ignoreversion

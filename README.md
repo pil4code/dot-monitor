@@ -7,9 +7,9 @@
 
 See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Windows PC and gives you a dashboard, a tray summary and optional Discord Rich Presence.
 
-**[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/DotMonitor-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
+**[Download for Windows x64](https://github.com/pil4code/dot-monitor/releases/latest/download/Tokenpals-Setup.exe)** · [Release notes](https://github.com/pil4code/dot-monitor/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/dot-monitor/issues/new/choose)
 
-![Tokenpals overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/overview.png)
+![Tokenpals overview with demo activity](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/claude.png)
 
 ## Install
 
@@ -25,9 +25,9 @@ Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not 
 
 ## Explore
 
-| [Insights](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/insights.png) | [Discord](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/discord.png) |
+| [Insights](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/insights.png) | [Discord](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/discord.png) |
 | --- | --- |
-| ![Insights preview](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/insights.png) | ![Discord preview](https://github.com/pil4code/dot-monitor/releases/download/v1.0.0/discord.png) |
+| ![Insights preview](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/insights.png) | ![Discord preview](https://github.com/pil4code/dot-monitor/releases/download/v1.3.0/discord.png) |
 | Compare projects, models, reasoning levels and hourly activity. See your busiest day, unlocked milestones and estimated cache savings. | Choose cards and captions, preview each state, set a rotation interval and hide activity when idle. |
 
 Screenshots use synthetic data. Calendar comparisons show the current partial day, week or month against the previous full period. The monthly projection extrapolates from the current month’s pace. Folder names are grouped locally. Identical folder names share one row.

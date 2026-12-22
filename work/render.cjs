@@ -29,6 +29,6 @@ for(const n of [7,30,1,0]){
  if(el('badges').children.length!==4||el('look').options[1].disabled||!el('look').options[4].disabled)throw Error('wardrobe')
  el('tabs').querySelector('[value="${process.argv[2]||'overview'}"]').click()
  el('sync').textContent='Demo'
-</script>`).replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll('src="ready-clear.gif"','src="../outputs/ready-clear.gif"').replaceAll('src="clawd-ready.gif"','src="../outputs/clawd-ready.gif"').replace("gifRoot=''","gifRoot='../outputs/'")
+</script>`).replaceAll('icon.png','../outputs/icon.png').replaceAll('src="ready.gif"','src="../outputs/ready.gif"').replaceAll('src="ready-clear.gif"','src="../outputs/ready-clear.gif"').replaceAll('src="clawd-ready.gif"','src="../outputs/clawd-ready.gif"').replace("gifRoot=''","gifRoot='../outputs/'")
 fs.writeFileSync('work/test.html',html)
 require('child_process').execFileSync('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--disable-gpu','--no-first-run','--user-data-dir='+path.resolve('work/profile'),'--window-size=1180,1220','--screenshot='+path.resolve('work/view.png'),require('url').pathToFileURL(path.resolve('work/test.html')).href],{windowsHide:true,timeout:20000})

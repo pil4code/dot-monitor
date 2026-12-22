@@ -2,7 +2,7 @@
 ; The app was called Dot Monitor. This ID lets setup upgrade those installs in place.
 AppId=Dot Monitor
 AppName=Tokenpals
-AppVersion=1.3.0
+AppVersion=1.3.1
 AppPublisher=pil4code
 AppPublisherURL=https://github.com/pil4code/tokenpals
 DefaultDirName={localappdata}\Programs\Tokenpals
@@ -11,7 +11,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=work\dist
 OutputBaseFilename=Tokenpals-Setup
-SetupIconFile=outputs\Dot.ico
+SetupIconFile=outputs\Tokenpals.ico
 UninstallDisplayIcon={app}\Tokenpals.exe
 Compression=lzma2/fast
 SolidCompression=yes
@@ -23,6 +23,7 @@ Source: "work\package\*"; DestDir: "{app}"; Flags: ignoreversion
 ; Keeps old taskbar pins and startup entries working.
 Source: "work\package\Tokenpals.exe"; DestDir: "{app}"; DestName: "Dot Monitor.exe"; Flags: ignoreversion onlyifdestfileexists
 [InstallDelete]
+Type: files; Name: "{app}\Dot.ico"
 Type: files; Name: "{userprograms}\Dot Monitor.lnk"
 Type: files; Name: "{userdesktop}\Dot Monitor.lnk"
 [Icons]

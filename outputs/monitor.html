@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tokenpals</title><link rel="icon" href="ready.gif">
+<title>Tokenpals</title><link rel="icon" href="icon.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0c0d13;color:#f3f3fa;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1320px;margin:auto;padding:24px 4%}header,.row,nav,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header{margin-bottom:24px}h1,h2,p{margin:0}h1{font-size:21px;letter-spacing:-.7px}h2,h3{font-size:16px;font-weight:600;letter-spacing:-.3px}h3{margin:0 0 14px}.fitting+*,.fine+h3,.row+.fine+h3{margin-top:14px}
-nav{justify-content:start;gap:10px}.logo{width:38px;height:38px;border:1px solid #393545;border-radius:12px}small,.dim,footer{color:#a3a4b7;font-size:12px}
+nav{justify-content:start;gap:10px}.logo{width:40px;height:40px}small,.dim,footer{color:#a3a4b7;font-size:12px}
 button{font:inherit;cursor:pointer;color:#aaaabe;background:none;border:0;padding:7px 15px;border-radius:8px;font-size:13px;font-weight:500}
 button:hover{color:white}button.active{background:#36354a;color:#fff}button:focus-visible{outline:2px solid #bca6ff}
 .switch{display:flex;gap:2px;padding:4px;border-radius:12px;background:#181922;border:1px solid #2a2a36}
@@ -113,7 +113,7 @@ body[data-theme=Daylight] .live,body[data-theme=Cream] .live{color:#1f7a55}
 body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-color:var(--edge)}
 </style>
 <main>
-<header><nav><img class="logo" src="ready.gif" alt=""><h1>Tokenpals</h1></nav>
+<header><nav><img class="logo" src="icon.png" alt=""><h1>Tokenpals</h1></nav>
 <nav><div class="live" id="sync">Reading logs…</div><div class="switch" id="range"><button value="1">Today</button><button value="7">7 days</button><button value="30">30 days</button><button class="active" value="0">All time</button></div></nav></header>
 <div id="source" role="group" aria-label="Choose whose usage to show"><button value="codex" class="active"><img src="ready.gif" alt=""><span><b>Codex</b><small>with Dot</small></span><i>Showing</i></button><button value="claude"><img src="clawd-ready.gif" alt=""><span><b>Claude</b><small>with Clawd</small></span><i>Switch</i></button></div>
 <nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="wrapped">Wrapped</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
@@ -195,7 +195,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 1.3.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 1.3.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -255,7 +255,7 @@ function dress(){
    b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);b.querySelector('i').textContent=on?'Showing':'Switch'
  }
  for(const n of document.querySelectorAll('.tool'))n.textContent=brand.name
- document.querySelector('.logo').src=document.querySelector('link[rel=icon]').href=gif('ready');el('lookPreview').src=gif('ready-clear')
+ el('lookPreview').src=gif('ready-clear')
  for(const n of document.querySelectorAll('.pet-name'))n.textContent=brand.pet
  el('dot').alt=el('previewPet').alt=brand.pet
  el('lookPreview').alt=brand.pet+' in the selected color'

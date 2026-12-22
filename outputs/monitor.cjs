@@ -194,6 +194,9 @@ const server=http.createServer(async(req,res)=>{
       if(!data)await refresh()
       res.setHeader('Content-Type','image/svg+xml')
       res.end(profileCard(data))
+    }else if(key==='icon.png'){
+      res.setHeader('Content-Type','image/png')
+      res.end(fs.readFileSync(local(key)))
     }else if(!key||/^(clawd-)?(working|thinking|ready)(-clear)?\.gif$/.test(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))

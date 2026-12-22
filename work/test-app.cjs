@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os')
 const {spawn}=require('child_process')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dot-app-'))
-for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','settings.example.json','monitor.html'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
+for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','settings.example.json','monitor.html','icon.png'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
 fs.mkdirSync(path.join(dir,'sessions'))
 const now=new Date().toISOString()
 const events=[['session_meta',{cwd:'C:\\demo\\Orbit'}],['turn_context',{model:'test',effort:'high'}],['event_msg',{type:'token_count',info:{total_token_usage:{total_tokens:120},last_token_usage:{input_tokens:100,output_tokens:20,cached_input_tokens:40,total_tokens:120}}}]]
@@ -26,6 +26,8 @@ proc.stdout.once('data',async b=>{
   const root=b.toString().split('\n')[0],origin=new URL(root).origin
   const d=await (await fetch(root+'data')).json()
   assert.equal(d.limits.length,1)
+  const icon=await fetch(root+'icon.png')
+  assert.equal(icon.status,200);assert.equal(icon.headers.get('content-type'),'image/png')
   const card=await (await fetch(root+'profile.svg')).text()
   assert.match(card,/120 tokens/)
   assert.doesNotMatch(card,/Orbit|test|applicationId|cost/i)

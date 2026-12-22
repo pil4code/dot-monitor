@@ -8,6 +8,7 @@
 ## Changed in 1.3
 
 - Dot Monitor is now called Tokenpals
+- New icon with Dot and Clawd
 
 ## Added in 1.2
 

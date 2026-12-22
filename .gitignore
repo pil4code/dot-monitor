@@ -14,7 +14,8 @@
 !/outputs/monitor.html
 !/outputs/settings.example.json
 !/outputs/*.gif
-!/outputs/Dot.ico
+!/outputs/Tokenpals.ico
+!/outputs/icon.png
 !/outputs/Start.cmd
 !/outputs/Tokenpals.vbs
 !/work/
@@ -23,6 +24,7 @@
 !/work/dot.py
 !/work/clawd.py
 !/work/clear.py
+!/work/icon.py
 !/work/check.cjs
 !/work/render.cjs
 !/work/demo.cjs

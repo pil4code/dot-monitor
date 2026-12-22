@@ -1,3 +1,5 @@
+<img src="outputs/icon.png" width="96" alt="Tokenpals icon">
+
 # Tokenpals
 
 *Formerly Dot Monitor. Updating keeps your settings and history.*
@@ -68,7 +70,7 @@ Claude costs use the [standard Claude API prices](https://platform.claude.com/do
 
 - Run `node work/check.cjs` for pricing and simulated Discord checks.
 - Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview. Add a tab and `claude` for the Claude side, such as `node work/render.cjs overview claude`.
-- Regenerate artwork with `python work/dot.py` and `python work/clawd.py`, then `python work/clear.py` for the transparent dashboard copies, from the repository root with Pillow installed.
+- Regenerate artwork with `python work/dot.py` and `python work/clawd.py`, then `python work/clear.py` for the transparent dashboard copies and `python work/icon.py` for the app icon, from the repository root with Pillow installed.
 
 ## License and artwork
 

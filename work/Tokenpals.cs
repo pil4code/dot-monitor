@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="1.3.0";
+ const string VersionText="1.3.1";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -210,8 +210,12 @@ class MonitorForm:Form {
    }
   }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}
  }
+ static Icon LoadIcon(Size size){
+  try{return new Icon(Path.Combine(Home,"Tokenpals.ico"),size);}
+  catch(Exception){return Icon.ExtractAssociatedIcon(Application.ExecutablePath);}
+ }
  MonitorForm(){
-  Text="Tokenpals"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+  Text="Tokenpals"; Icon=LoadIcon(SystemInformation.IconSize);
   StartPosition=FormStartPosition.CenterScreen;
   BackColor=Color.FromArgb(12,13,19);
   var area=Screen.PrimaryScreen.WorkingArea;
@@ -219,7 +223,8 @@ class MonitorForm:Form {
   Size=new Size(Math.Min(area.Width,(int)(1190*scale)),Math.Min(area.Height,(int)(910*scale)));
   MinimumSize=new Size(480,440);
   web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
-  tray.Icon=Icon;tray.Text="Tokenpals";tray.ContextMenuStrip=menu;
+  // The tray needs the image drawn for small sizes.
+  tray.Icon=LoadIcon(SystemInformation.SmallIconSize);tray.Text="Tokenpals";tray.ContextMenuStrip=menu;
   foreach(string s in new[]{"Reading history…","Today","Discord"})menu.Items.Add(s).Enabled=false;
   menu.Items.Add(new ToolStripSeparator());
   menu.Items.Add("Open Tokenpals",null,delegate{Restore();});

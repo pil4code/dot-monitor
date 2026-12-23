@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os')
 const {spawn}=require('child_process')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dot-app-'))
-for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','settings.example.json','monitor.html','icon.png'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
+for(const f of ['monitor.cjs','claude.cjs','preferences.cjs','presence.cjs','growth.cjs','settings.example.json','monitor.html','icon.png','pals.png','gear.png','pals.json'])fs.copyFileSync('outputs/'+f,path.join(dir,f))
 fs.mkdirSync(path.join(dir,'sessions'))
 const now=new Date().toISOString()
 const events=[['session_meta',{cwd:'C:\\demo\\Orbit'}],['turn_context',{model:'test',effort:'high'}],['event_msg',{type:'token_count',info:{total_token_usage:{total_tokens:120},last_token_usage:{input_tokens:100,output_tokens:20,cached_input_tokens:40,total_tokens:120}}}]]
@@ -74,11 +74,35 @@ proc.stdout.once('data',async b=>{
   const both=JSON.parse(fs.readFileSync(path.join(dir,'settings.json')))
   assert.deepEqual([both.source,both.theme,both.claude.theme],['claude','Plum','Cream'])
   await save({source:'codex',theme:'Forest',look:'solar',cards:[2]})
+  // Both adds the two sides, keeps its own look and follows the newest prompt for Discord.
+  const settings=()=>JSON.parse(fs.readFileSync(path.join(dir,'settings.json')))
+  let duo=await (await change('both')).json()
+  assert.deepEqual([duo.source,duo.lead,duo[0].sums[0],duo.prefs.theme],['both','claude',113120,'Dusk'])
+  assert.deepEqual([duo[0].split.codex.tokens,duo[0].split.claude.tokens,duo[0].split.codex.prompts+duo[0].split.claude.prompts],[120,113000,duo[0].prompts])
+  assert.deepEqual(duo.pals.map(p=>[p.source,p.today,p.growth.level,p.growth.xp]),[['codex',120,1,10],['claude',113000,1,10]])
+  for(const n of [0,1,7,30]){
+   assert.equal(duo[n].points.reduce((a,p)=>a+p.part.codex[0]+p.part.claude[0],0),duo[n].sums[0])
+   assert.equal(duo[n].projects.reduce((a,p)=>a+p.tokens,0),duo[n].sums[0])
+  }
+  assert.match(await (await fetch(root+'profile.svg')).text(),/CODEX \+ CLAUDE/)
+  assert.equal((await (await save({source:'both',theme:'Dawn',accent:'#a8436b',hat:'crown',cards:[2]})).json()).theme,'Dawn')
+  assert.deepEqual([settings().theme,settings().claude.theme,settings().duo.theme,settings().both],['Forest','Cream','Dawn',true])
+  await new Promise(r=>setTimeout(r,20));codexPrompt()
+  duo=await (await change('both')).json();assert.deepEqual([duo.source,duo.lead],['both','codex'])
+  assert.equal((await (await save({source:'codex',theme:'Forest',look:'solar',hat:'cap',laptop:'tnt',cards:[2]})).json()).hat,'cap')
+  assert.deepEqual([settings().laptop,settings().claude.hat,settings().both],['classic','none',true])
+  duo=await (await fetch(root+'data')).json();assert.equal(duo.pals[0].hat,'cap')
+  const one=await (await change('claude')).json();assert.deepEqual([one.source,one.pals.length,settings().both],['claude',1,false])
+  for(const name of ['pals.png','gear.png','pals.json'])assert.equal((await fetch(root+name)).status,200)
+  assert.equal((await fetch(root+'growth.json')).status,404)
   // Claude Code removes old logs. Totals must survive that and a restart.
   fs.rmSync(claude,{recursive:true})
   const again=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const f=require('./claude.cjs').load().loaded;console.log(JSON.stringify(f.reduce((s,x)=>s+[...x.hours.values()].reduce((a,v)=>a+v[0],0),0)))"],
    {cwd:dir,env:{...process.env,LOCALAPPDATA:dir,CLAUDE_CONFIG_DIR:path.join(dir,'claude')}}))
   assert.equal(again,113000)
+  // Levels keep every day they have seen.
+  const grown=JSON.parse(require('child_process').execFileSync(process.execPath,['-e',"const g=require('./growth.cjs');console.log(JSON.stringify([g.grow('claude',[],Date.now()).xp,g.measure(new Set(['2026-03-01','2026-03-02','2026-03-04'])).xp]))"],{cwd:dir,env:{...process.env,LOCALAPPDATA:dir}}))
+  assert.deepEqual(grown,[10,31])
   // A restart continues each Codex log where it stopped and must match a full read.
   const home=path.join(dir,'resume'),log2=path.join(home,'sessions/a.jsonl')
   fs.mkdirSync(path.dirname(log2),{recursive:true})
@@ -101,7 +125,7 @@ proc.stdout.once('data',async b=>{
   fs.writeFileSync(path.join(dir,'settings.json'),'{broken')
   const safe=require('child_process').execFileSync(process.execPath,['-e',"console.log(require('./preferences.cjs').load().theme)"],{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','ignore']})
   assert.equal(safe.trim(),'Midnight');assert.equal(fs.readFileSync(path.join(dir,'settings.json.unreadable'),'utf8'),'{broken')
-  console.log('Claude usage, pricing, switching and saved history passed')
+  console.log('Claude usage, pricing, switching, combined view, levels and saved history passed')
   console.log('Clean start, analytics, settings validation and persistence passed')
  }finally{clearTimeout(timeout);proc.kill()}
 })

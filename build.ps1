@@ -18,6 +18,6 @@ try {
     }
   } finally { $zip.Dispose() }
   if (!(Test-Path outputs\settings.json)) { Copy-Item outputs\settings.example.json outputs\settings.json }
-  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 '/out:outputs\Tokenpals.exe' /win32icon:outputs\Tokenpals.ico /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:outputs\Microsoft.Web.WebView2.Core.dll /r:outputs\Microsoft.Web.WebView2.WinForms.dll work\Tokenpals.cs work\Compact.cs
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 '/out:outputs\Tokenpals.exe' /win32icon:outputs\Tokenpals.ico /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /r:outputs\Microsoft.Web.WebView2.Core.dll /r:outputs\Microsoft.Web.WebView2.WinForms.dll work\Tokenpals.cs work\Compact.cs work\Pals.cs
   if ($LASTEXITCODE) { throw 'Tokenpals build failed' }
 } finally { Pop-Location }

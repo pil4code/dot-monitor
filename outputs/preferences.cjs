@@ -13,15 +13,20 @@ function validate(p){
     if(!Number.isInteger(v)||v<min||v>max)throw Error('Use a whole number from '+min+' to '+max+'.')
     return v
   }
+  const pickFrom=(list,v,other)=>list.includes(v)?v:other
+  const color=(v,other)=>/^#[0-9a-f]{6}$/i.test(v)?v:other
+  const outfit=o=>({hat:pickFrom(['cap','headphones','wizard','crown'],o?.hat,'none'),laptop:pickFrom(['mint','rose','gold'],o?.laptop,'classic'),
+    scene:pickFrom(['city','sea','space'],o?.scene,'forest')})
   const captions={}
   for(const k of ['working','thinking','ready'])captions[k]=String(p.captions?.[k]||'').trim().slice(0,90)
   return {...defaults,applicationId,activityType,cards,captions,enabled:!!p.enabled,showModel:p.showModel!==false,
     timer:p.timer!==false,interval:number(p.interval??15,15,300),idleMinutes:number(p.idleMinutes??15,0,240),
     theme:['Midnight','Forest','Plum','Daylight'].includes(p.theme)?p.theme:'Midnight',
     accent:/^#[0-9a-f]{6}$/i.test(p.accent)?p.accent:'#b19aff',
-    look:looks(p.look),source:p.source==='claude'?'claude':'codex',
+    look:looks(p.look),...outfit(p),both:!!p.both,source:p.source==='claude'?'claude':'codex',
     claude:{applicationId:claudeId,theme:['Clay','Cream'].includes(p.claude?.theme)?p.claude.theme:'Clay',
-      accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look)},
+      accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look),...outfit(p.claude)},
+    duo:{theme:pickFrom(['Dusk','Dawn'],p.duo?.theme,'Dusk'),accent:color(p.duo?.accent,'#e39ab4'),look:looks(p.duo?.look),...outfit(p.duo)},
     notify:!!p.notify,follow:!!p.follow,tray:p.tray!==false,updates:p.updates!==false}
 }
 function load(){
@@ -44,12 +49,19 @@ function save(p){
   return v
 }
 // Codex and Claude each keep their own Discord app, theme, accent and look.
-const own=['applicationId','theme','accent','look']
+const own=['applicationId','theme','accent','look','hat','laptop','scene']
 const pick=p=>Object.fromEntries(own.map(k=>[k,p[k]]))
-function view({claude,...p}){return p.source==='claude'?{...p,...claude}:p}
+// The combined view has its own appearance. Everything else belongs to one side.
+const shown=p=>p.both?'both':p.source
+function view({claude,duo,...p},side=p.source){
+  if(side==='both')return {...p,applicationId:p.applicationId||claude.applicationId,...duo}
+  return side==='claude'?{...p,...claude}:p
+}
 // One Discord application is enough, because the activity carries its own name.
 const discordId=p=>view(p).applicationId||p.applicationId||p.claude.applicationId
-function merge(now,p){
+function merge(now,p,side=now.source){
+  if(side==='both')return {...p,...pick(now),source:now.source,claude:now.claude,duo:pick(p)}
+  p={...p,duo:now.duo}
   return now.source==='claude'?{...p,...pick(now),source:now.source,claude:pick(p)}:{...p,source:now.source,claude:now.claude}
 }
-module.exports={load,save,validate,view,merge,discordId}
+module.exports={load,save,validate,view,merge,shown,discordId}

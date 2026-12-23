@@ -13,8 +13,10 @@ button:hover{color:white}button.active{background:#36354a;color:#fff}button:focu
 section,.tile{background:#161720;border:1px solid #2a2b38;border-radius:19px;padding:22px;min-width:0}
 .pet{position:relative;overflow:hidden;background:#0c0d13;text-align:center;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:290px}
 #sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
-#dot{width:174px;image-rendering:pixelated;filter:brightness(1.055) contrast(1.13)}
-#status{font-size:18px;font-weight:600;letter-spacing:-.4px}#model{color:#c3bdde;margin-top:6px;font-size:13px}
+.pal{image-rendering:pixelated}#pals{display:flex;justify-content:center;gap:6px;width:100%}#pals>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+#pals .pal{width:174px;max-width:100%}.status{font-size:18px;font-weight:600;letter-spacing:-.4px}.model{color:#c3bdde;margin-top:6px;font-size:13px}
+.level{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12px;font-weight:600;background:#0006;border-radius:20px;padding:5px 12px}.level progress{width:74px;height:6px;accent-color:var(--accent)}
+body[data-source=both] #pals .pal{width:138px}body[data-source=both] .status{font-size:15px}body[data-source=both] .level progress{width:46px}
 .live{font-size:12px;color:#a8eacb;display:flex;gap:7px;align-items:center}.live:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px #69ffbc55}
 .metric{font-size:39px;font-weight:600;letter-spacing:-1.7px;margin:3px 0 0}.sub{color:#989aaa;font-size:13px}
 #chart{display:flex;align-items:stretch;gap:3px;height:142px;position:relative;margin:18px 0 22px;background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 33.333%)}
@@ -30,7 +32,7 @@ section,.tile{background:#161720;border:1px solid #2a2b38;border-radius:19px;pad
 .chip{width:9px;height:9px;border-radius:3px}.meter{height:9px;border-radius:9px;display:flex;overflow:hidden;gap:2px;margin:18px 0 10px}
 .cost{font-size:29px;font-weight:600;letter-spacing:-1px;color:#94ebd5}.money{padding-top:17px}
 footer{margin:18px 0;flex-wrap:wrap}details{color:#a3a4b7;font-size:12px;line-height:1.6}summary{cursor:pointer}
-@media(max-width:820px){.grid{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.pet{min-height:210px}#dot{width:128px}header{flex-wrap:wrap}.bar span{font-size:10px}}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.pet{min-height:210px}#pals .pal{width:128px}header{flex-wrap:wrap}.bar span{font-size:10px}}
 @media(max-width:520px){section{padding:15px}.tile{padding:12px}.metric{font-size:32px}button{padding:6px 9px}.row{gap:6px}.tile svg{display:none}#chart{gap:1px}.live{display:none}}
 #activity{margin-bottom:16px}.calwrap{overflow-x:auto;padding:14px 2px 5px}
 #cal{display:grid;min-width:708px;gap:3px;align-items:center;justify-content:start}
@@ -81,13 +83,13 @@ body[data-look=mint]{--glow:#44ffd2;--tint:sepia(.55) hue-rotate(106deg)}
 body[data-look=rose]{--glow:#ff689c;--tint:sepia(.6) hue-rotate(288deg)}
 body[data-look=solar]{--glow:#ffbd45;--tint:sepia(.85) saturate(2)}
 body[data-look=nova]{--glow:#a878ff;--tint:sepia(.6) hue-rotate(205deg) saturate(2)}
-body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(1.13);image-rendering:pixelated}
+body[data-look] .pal{filter:var(--tint,brightness(1.055)) contrast(1.13);image-rendering:pixelated}
 .pet:before,.fitting:before{position:absolute;content:"";width:220px;height:220px;background:radial-gradient(var(--glow,transparent),transparent 68%);opacity:.47;pointer-events:none}
 .fitting{display:grid;place-items:center;background:#101122;border-radius:12px;overflow:hidden;position:relative}
 #badges progress{accent-color:var(--accent);display:block;width:100%}
-#source{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 20px}
+#source{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 0 20px}
 #source button{--brand:#b19aff;display:flex;align-items:center;gap:14px;text-align:left;padding:10px 16px;border-radius:16px;background:var(--panel);border:2px solid var(--edge);color:var(--ink)}
-#source button[value=claude]{--brand:#d97757}
+#source button[value=claude]{--brand:#d97757}#source button[value=both]{--brand:#e39ab4}
 #source img{width:52px;height:52px;border-radius:12px;image-rendering:pixelated}
 #source b{display:block;font-size:17px;font-weight:600}#source span{flex:1}
 #source i{font-style:normal;font-size:12px;color:var(--muted)}
@@ -95,35 +97,45 @@ body[data-look] #dot,#lookPreview{filter:var(--tint,brightness(1.055)) contrast(
 #source button.active{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 20%,var(--panel))}
 #source button.active i{color:var(--ink);font-weight:600}
 #source button:not(.active) img{opacity:.6}#source:has(:disabled){opacity:.7}
-@media(max-width:520px){#source{gap:8px}#source button{padding:8px;gap:8px}#source img{width:36px;height:36px}#source i{display:none}}
+@media(max-width:520px){#source{gap:8px}#source button{padding:8px;gap:8px}#source img{width:30px;height:30px}#source i,#source small{display:none}#source b{font-size:14px}}
+@media(max-width:900px){#source i{display:none}}
 body[data-theme=Clay]{--base:#1f1e1d;--panel:#2a2927;--edge:#403d39;--ink:#faf9f5;--muted:#b8b3a8}
 body[data-theme=Cream]{--base:#f0eee6;--panel:#faf9f5;--edge:#dedacd;--ink:#30302e;--muted:#66635b}
 body[data-source=claude] .bar i{background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent),#5c2a1a 47%))}
 body[data-source=claude] .bar:hover i,body[data-source=claude] .bar:focus i{background:#f3c6a5}
 body[data-source=claude] .scale,body[data-source=claude] #legend{color:var(--muted)}
-body[data-source=claude] #model{color:#ecd3c4}
+body[data-source=claude] .model{color:#ecd3c4}
 body[data-source=claude] .switch{background:var(--panel);border-color:var(--edge)}
 body[data-source=claude] #year{background:var(--base);color:var(--ink);border-color:var(--edge)}
 body[data-source=claude] .fitting{background:#171513}
+body[data-theme=Dusk]{--base:#121015;--panel:#1d1a22;--edge:#35303d;--ink:#f7f3f8;--muted:#b3a9b8}
+body[data-theme=Dawn]{--base:#f3eef4;--panel:#fcfafc;--edge:#e2d8e3;--ink:#2d2631;--muted:#665c6b}
+body[data-source=both] .switch{background:var(--panel);border-color:var(--edge)}body[data-source=both] #year{background:var(--base);color:var(--ink);border-color:var(--edge)}
+body[data-source=both] .bar:hover i,body[data-source=both] .bar:focus i{filter:brightness(1.2)}body[data-source=both] .model{color:#e3cfe0}
+#together{margin-bottom:16px}#together .meter{height:14px}.versus{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px}.versus h3{margin:6px 0 2px;display:flex;align-items:center;gap:8px}
+@media(max-width:520px){.versus{gap:8px 14px}}
 body{--s0:#2b2c39;--s1:#363a77;--s2:#505bb2;--s3:#7978ee;--s4:#ac9bff;--s5:#d9caff}
 body[data-theme=Daylight]{--s0:#e4e4ef;--s1:#d0c8f5;--s2:#ada0ec;--s3:#8a78dd;--s4:#6750c0;--s5:#44308f}
 body[data-theme=Clay]{--s0:#45423d;--s1:#69402f;--s2:#95523b;--s3:#c1694b;--s4:#e39a7b;--s5:#f8d6c0}
+body[data-theme=Dusk]{--s0:#322d3a;--s1:#4f3a6b;--s2:#80508a;--s3:#b8688a;--s4:#e2907c;--s5:#f9d9bd}
+body[data-theme=Dawn]{--s0:#e8e0ea;--s1:#dcc3e6;--s2:#c997cb;--s3:#b8688f;--s4:#a04a5e;--s5:#6b2f45}
 body[data-theme=Cream]{--s0:#e5e1d5;--s1:#f3cdbb;--s2:#e8a68c;--s3:#d97757;--s4:#b5532f;--s5:#7d3520}
-body[data-theme=Daylight] .live,body[data-theme=Cream] .live{color:#1f7a55}
+body[data-theme=Daylight] .live,body[data-theme=Cream] .live,body[data-theme=Dawn] .live{color:#1f7a55}
 body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-color:var(--edge)}
 </style>
 <main>
 <header><nav><img class="logo" src="icon.png" alt=""><h1>Tokenpals</h1></nav>
 <nav><div class="live" id="sync">Reading logs…</div><div class="switch" id="range"><button value="1">Today</button><button value="7">7 days</button><button value="30">30 days</button><button class="active" value="0">All time</button></div></nav></header>
-<div id="source" role="group" aria-label="Choose whose usage to show"><button value="codex" class="active"><img src="ready.gif" alt=""><span><b>Codex</b><small>with Dot</small></span><i>Showing</i></button><button value="claude"><img src="clawd-ready.gif" alt=""><span><b>Claude</b><small>with Clawd</small></span><i>Switch</i></button></div>
+<div id="source" role="group" aria-label="Choose whose usage to show"><button value="codex" class="active"><img src="ready.gif" alt=""><span><b>Codex</b><small>with Dot</small></span><i>Showing</i></button><button value="both"><img src="icon.png" alt=""><span><b>Both</b><small>together</small></span><i>Switch</i></button><button value="claude"><img src="clawd-ready.gif" alt=""><span><b>Claude</b><small>with Clawd</small></span><i>Switch</i></button></div>
 <nav class="tabs" id="tabs"><button class="active" value="overview">Overview</button><button value="insights">Insights</button><button value="wrapped">Wrapped</button><button value="discord">Discord</button><button value="windows">Settings</button></nav>
 <div id="overview">
 <div class="grid">
 <section><div class="row"><h2 id="title">Token usage</h2><div class="switch" id="measure"><button class="active" value="0">Tokens</button><button value="4">Est. cost</button></div></div>
 <div class="metric" id="total">—</div><div id="legend">Loading local history…</div><div id="chart"></div></section>
-<section class="pet"><canvas id="sky" width="200" height="170"></canvas><img id="dot" src="ready-clear.gif" alt="Dot"><div id="status">Getting ready</div><div id="model"></div></section>
+<section class="pet"><canvas id="sky" width="200" height="170"></canvas><div id="pals"><div class="status">Getting ready</div></div></section>
 </div>
 <div class="tiles" id="tiles"></div>
+<section id="together" hidden><div class="row"><h2>Dot and Clawd</h2><small id="lead"></small></div><div class="meter" id="share"></div><div class="versus" id="versus"></div></section>
 <section id="activity">
 <div class="row"><h2>Token activity</h2><select aria-label="Activity year" id="year"></select></div>
 <div class="calwrap"><div id="cal"></div></div>
@@ -181,7 +193,11 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Accent<input type="color" id="accent"></label>
 <p class="fine">Changes preview immediately. Save to keep them.</p>
 <h3><span class="pet-name">Dot</span>’s wardrobe</h3>
-<div class="fitting"><img width="142" id="lookPreview" src="ready-clear.gif" alt="Dot in the selected color"></div>
+<div class="fitting"><canvas class="pal" style="width:142px" width="64" height="64" id="lookPreview" role="img"></canvas></div>
+<div id="growth"></div>
+<label class="field">Hat<select id="hat"><option value="none">None</option><option value="cap">Cap</option><option value="headphones">Headphones</option><option value="wizard">Wizard hat</option><option value="crown">Crown</option></select></label>
+<label class="field">Laptop<select id="laptop"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="gold">Gold</option></select></label>
+<label class="field">Dashboard background<select id="scene"><option value="forest">Forest</option><option value="city">City</option><option value="sea">Sea</option><option value="space">Space</option></select></label>
 <label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
 <section><h2>Windows</h2>
 <label class="field">Switch to the tool I’m using<input type="checkbox" id="follow"></label>
@@ -195,11 +211,13 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <p class="fine" id="shortcutNote" role="status">Available in the Windows app.</p>
 <label class="field">Compact window on top<input type="checkbox" id="compact" disabled></label>
 <p class="fine">A small window with your pal and today’s usage. Drag it anywhere, or double-click it to open the dashboard. Changes save immediately.</p>
+<label class="field">Desktop pets<input type="checkbox" id="pets" disabled></label>
+<p class="fine">Your pal sits on the taskbar, works when your tool works and naps when you’re away. Click for today’s usage, drag to move, right-click to hide. Hidden while a full-screen app is open.</p>
 <label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.1.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.2.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -221,10 +239,42 @@ const brands={
  claude:{name:'Claude',pet:'Clawd',gif:'clawd-',themes:{Clay:'#d97757',Cream:'#b9553a'},
   colors:['#d97757','#8fb8a6','#ecc58b'],
   sky:['#1c1513','#3d231b','#8c4a33','#1a1412'],stars:['#fff4ea','#a87f6b'],hills:['#5a3022','#38211a','#1d1613'],
-  recap:['#8a452e','#3a211a','#1c1614','#f3c6a5','#ecc3b0','#d97757']}
+  recap:['#8a452e','#3a211a','#1c1614','#f3c6a5','#ecc3b0','#d97757']},
+ both:{name:'Both',pet:'Dot and Clawd',themes:{Dusk:'#e39ab4',Dawn:'#a8436b'},
+  colors:['#d58bb6','#7fc7b8','#f0bd86'],
+  sky:['#17131f','#33203f','#8a4a68','#17131a'],stars:['#fff5fb','#94809f'],hills:['#4c2c4b','#30203a','#191420'],
+  recap:['#74406b','#30203c','#17131d','#f3c6a5','#dcb9d6','#c98bc0']}
 }
+const tones={codex:'#aa90ff',claude:'#e07f5f'}
+// One sprite sheet holds every pal, mood and frame. Hats and laptops are drawn on top.
+const sheets={},artMap=fetch('pals.json').then(r=>r.json())
+const art=Promise.all([artMap,...['pals','gear'].map(n=>new Promise((ok,no)=>{const i=sheets[n]=new Image;i.onload=ok;i.onerror=no;i.src=n+'.png'}))]).then(([map])=>sheets.map=map)
+art.then(()=>{animate(true);if(data&&!el('wrapped').hidden)wrapped()},()=>{})
+function drawPal(c,x,y,size,pal,mood,k){
+ const {map,pals,gear}=sheets
+ if(!map)return
+ const row=map.pals.indexOf(pal.source)
+ c.imageSmoothingEnabled=false
+ c.drawImage(pals,64*k,64*(row*map.moods.length+map.moods.indexOf(mood)),64,64,x,y,size,size)
+ const add=(name,dy)=>{const i=map.gear.indexOf(name);if(i>=0)c.drawImage(gear,64*i,64*row,64,64,x,y+dy*size/64,size,size)}
+ if(mood==='working')add(pal.laptop,0)
+ add(pal.hat,map.bob[pal.source][mood][k])
+}
+const party={}
+function animate(always){
+ if(document.hidden&&!always||!data)return
+ const k=Math.floor(Date.now()/80)%48
+ const show=(canvas,pal,mood)=>{
+  if(!canvas?.offsetParent)return
+  const c=canvas.getContext('2d');c.clearRect(0,0,64,64);drawPal(c,0,0,64,pal,mood,k)
+ }
+ data.pals.forEach((p,i)=>show(el('pals').children[i]?.querySelector('canvas'),p,party[p.source]>Date.now()?'happy':p.mood))
+ show(el('lookPreview'),{source:data.lead,hat:el('hat').value,laptop:el('laptop').value},trying==='laptop'?'working':'ready')
+}
+let trying=''
+// The timer rests while the window is hidden. Each refresh still draws, so opening it never shows an empty scene.
+setInterval(()=>animate(),80)
 let brand=brands.codex,colors=brand.colors
-const gif=s=>gifRoot+brand.gif+s+'.gif'
 let days=0,metric=0,data,turn=0
 const sky=el('sky').getContext('2d')
 let seed
@@ -239,6 +289,35 @@ for(let j=0;j<85;j++){
  sky.fillStyle=brand.stars[j%4?1:0];sky.fillRect(x,y,1,1)
  if(j%12===0){sky.fillRect(x-1,y,3,1);sky.fillRect(x,y-2,1,5)}
 }
+ const scene=el('scene').value
+ const box=(x,y,w,h,c)=>{sky.fillStyle=c;sky.fillRect(x,y,w,h)}
+ const disc=(x,y,r,c)=>{for(let a=-r;a<=r;a++){const w=Math.round(Math.sqrt(r*r-a*a));box(x-w,y+a,2*w,1,c)}}
+ if(scene==='space'){
+  disc(36,42,15,brand.hills[0]);disc(33,39,9,brand.sky[2]);box(12,43,48,2,brand.stars[1])
+  disc(168,74,8,brand.sky[2]);disc(166,72,3,brand.stars[1])
+  for(let x=0;x<200;x+=2){const y=Math.floor(146+4*Math.sin(x/19)+2*rand());box(x,y,2,170-y,brand.hills[1])}
+  for(const [x,y,r] of [[30,160,7],[96,163,5],[160,158,8]])for(let a=0;a<3;a++)box(x-r+a,y+a,2*(r-a),1,brand.hills[2])
+  return
+ }
+ if(scene==='sea'){
+  disc(152,42,13,brand.stars[0]);disc(147,39,11,brand.sky[1])
+  box(0,112,200,58,brand.hills[1])
+  for(let j=0;j<70;j++){const y=113+Math.floor(rand()*55);box(Math.floor(rand()*195),y,3+Math.floor((y-110)/5),1,j%3?brand.hills[0]:brand.sky[2])}
+  for(let j=0;j<12;j++)box(146+Math.floor(rand()*12)-j%3*2,114+j*4,8-j%4,1,brand.stars[0])
+  return
+ }
+ if(scene==='city'){
+  for(let j=0;j<3;j++)for(let x=-4;x<200;){
+   const w=10+Math.floor(rand()*13),edge=Math.abs(x+w/2-100)/100,h=Math.floor(24+rand()*22+edge*34)-j*13,y=162-h
+   if(h>4){
+    box(x,y,w,170-y,brand.hills[j])
+    if(rand()<.3)box(x+Math.floor(w/2),y-6,1,6,brand.hills[j])
+    for(let a=y+3;a<166;a+=4)for(let b=x+2;b<x+w-2;b+=3)if(rand()<.27)box(b,a,1,2,j%2?brand.stars[1]:'#ffd98a')
+   }
+   x+=w+1
+  }
+  return
+ }
 for(let j=0;j<3;j++){
  sky.fillStyle=brand.hills[j]
  for(let x=0;x<200;x+=2){
@@ -252,23 +331,22 @@ const icons=['M4 4h16v12H9l-5 4z M8 9h8','M12 3a9 9 0 1 0 .01 0 M12 7v5l4 2','M5
 function dress(){
  brand=brands[data.source]||brands.codex;colors=brand.colors
  document.body.dataset.source=data.source||'codex'
- paintSky()
  el('scale').innerHTML='Less '+[0,1,2,3,4,5].map(n=>'<i style="--shade:var(--s'+n+')"></i>').join('')+' More'
  for(const b of el('source').children){
    const on=b.value===(data.source||'codex')
    b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);b.querySelector('i').textContent=on?'Showing':'Switch'
  }
- for(const n of document.querySelectorAll('.tool'))n.textContent=brand.name
- el('lookPreview').src=gif('ready-clear')
+ const both=brand===brands.both,who=both?'Codex and Claude':brand.name
+ for(const n of document.querySelectorAll('.tool'))n.textContent=both?'Codex':brand.name
  for(const n of document.querySelectorAll('.pet-name'))n.textContent=brand.pet
- el('dot').alt=el('previewPet').alt=brand.pet
- el('lookPreview').alt=brand.pet+' in the selected color'
- for(const o of el('activityType').options)o.textContent=o.value[0].toUpperCase()+o.value.slice(1)+(o.value==='listening'?' to ':' ')+brand.name
+ el('lookPreview').setAttribute('aria-label',brand.pet+' in the selected look')
+ for(const id of ['hat','laptop','lookPreview'])el(id).parentElement.hidden=both
+ el('applicationId').disabled=both
  el('theme').replaceChildren(...Object.keys(brand.themes).map(n=>new Option(n,n)))
- el('markdown').value='!['+brand.name+' activity](./tokenpals.svg)'
- el('appHint').textContent=brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
+ el('markdown').value='!['+who+' activity](./tokenpals.svg)'
+ el('appHint').textContent=both?'Discord shows the tool you used last. Pick Codex or Claude above to change an application ID.':brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
  el('limitNote').hidden=brand===brands.claude
- el('aboutClaude').hidden=brand!==brands.claude;el('aboutCodex').hidden=brand===brands.claude
+ el('aboutClaude').hidden=brand===brands.codex;el('aboutCodex').hidden=brand===brands.claude
  el('year').replaceChildren();calKey='';initialized=false;el('saveMsg').textContent=''
 }
 const stamp=t=>new Date(t).toLocaleDateString('en-US',{dateStyle:'medium'})
@@ -356,12 +434,14 @@ el('cards').innerHTML=labels.map((n,i)=>'<label class="field">'+n+'<input type="
 function selected(){return [0,1,2,3].filter(i=>el('card'+i).checked)}
 function preview(){
  if(!initialized)return
- const state=el('state').value||data.status,ids=selected()
+ const state=el('state').value||data.status,ids=selected(),who=brands[data.lead],src=gifRoot+who.gif+state+'.gif'
+ for(const o of el('activityType').options)o.textContent=o.value[0].toUpperCase()+o.value.slice(1)+(o.value==='listening'?' to ':' ')+who.name
  el('activityTitle').textContent=el('activityType').selectedOptions[0].textContent
  el('headline').textContent=data.pages[ids[card%ids.length]]||'Select a card'
  el('subtitle').textContent=el(state).value.trim()||(el('showModel').checked?data.model:'')
- el('action').textContent=brand.name+' - '+state
- if(el('previewPet').getAttribute('src')!==gif(state))el('previewPet').src=gif(state)
+ el('action').textContent=who.name+' - '+state
+ el('previewPet').alt=who.pet
+ if(el('previewPet').getAttribute('src')!==src)el('previewPet').src=src
  const prefix=el('activityType').value==='listening'?'♫ ':''
  el('clock').textContent=el('timer').checked?prefix+new Date(Date.now()-started).toISOString().slice(11,19):''
  el('connection').textContent=data.discord||'Off'
@@ -369,7 +449,7 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
 function wardrobe(){
  const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
  const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
@@ -379,10 +459,26 @@ function wardrobe(){
    row.innerHTML='<strong>'+name+'</strong> · '+option.text+(option.disabled?' locked':' unlocked ✓')+'<progress max="'+goal+'" value="'+Math.min(n,goal)+'"></progress><small>'+fmt(n)+' / '+fmt(goal)+' '+unit+'</small>'
    return row
  }))
+ for(const [id,base] of [['hat','none'],['laptop','classic'],['scene','forest']]){
+  for(const o of el(id).options){
+   const at=data.pals[0].growth.unlocks.find(u=>u[1]===id&&u[2]===o.value)?.[0]||1
+   o.dataset.name??=o.text
+   o.disabled=!data.pals.some(p=>p.growth.level>=at);o.text=o.dataset.name+(o.disabled?' · Level '+at:'')
+  }
+  if(el(id).selectedOptions[0]?.disabled)el(id).value=base
+ }
+ const label=v=>['hat','laptop','scene'].map(id=>[...el(id).options].find(o=>o.value===v)).find(Boolean).dataset.name
+ el('growth').innerHTML=data.pals.map(p=>{
+  const g=p.growth,next=g.unlocks.find(u=>u[0]>g.level)
+  return '<p><strong>'+brands[p.source].pet+' · Level '+g.level+'</strong><progress style="display:block;width:100%;margin:6px 0;accent-color:var(--accent)" max="'+(g.to-g.from)+'" value="'+(g.xp-g.from)+'"></progress><small>'+fmt(g.xp)+' / '+fmt(g.to)+' XP · '+(next?'Level '+next[0]+' unlocks '+label(next[2])+({hat:'',laptop:' laptop',scene:' background'})[next[1]]:'Everything unlocked')+'</small></p>'
+ }).join('')+'<p class="fine">Each active day gives 10 XP, plus up to 10 more for your streak. Tokens don’t count.'+(brand===brands.both?' Pick Codex or Claude above to change a pal’s hat or laptop.':'')+'</p>'
  if(el('look').selectedOptions[0]?.disabled)el('look').value='classic'
  document.body.dataset.look=el('look').value
 }
+let painted=''
 function theme(){
+ const scene=data.source+el('scene').value
+ if(painted!==scene){painted=scene;paintSky()}
  document.body.dataset.look=el('look').value
  document.body.dataset.theme=el('theme').value
  const accent=el('accent').value,root=document.documentElement.style
@@ -400,7 +496,7 @@ function init(){
  initialized=true;edited=0;el('save').disabled=false;theme()
 }
 el('discord').oninput=e=>{if(e.target.id!=='state')edited=Date.now();preview()}
-el('windows').oninput=e=>{if(!['shortcut','compact'].includes(e.target.id))edited=Date.now();theme()}
+el('windows').oninput=e=>{trying=e.target.id;if(!['shortcut','compact','pets'].includes(trying))edited=Date.now();theme()}
 el('theme').onchange=()=>{el('accent').value=brand.themes[el('theme').value];theme()}
 const native=window.chrome?.webview
 native?.addEventListener('message',e=>{
@@ -412,12 +508,15 @@ native?.addEventListener('message',e=>{
    return
  }
  if(e.data.startsWith('compact:')){el('compact').disabled=false;el('compact').checked=e.data==='compact:1'}
+ else if(e.data.startsWith('pets:')){el('pets').disabled=false;el('pets').checked=e.data==='pets:1'}
  else if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
  else el('version').textContent=e.data
 })
 native?.postMessage('startup?')
 native?.postMessage('shortcut:?')
 native?.postMessage('compact?')
+native?.postMessage('pets?')
+el('pets').onchange=()=>native?.postMessage('pets:'+(el('pets').checked?'1':'0'))
 el('compact').onchange=()=>native?.postMessage('compact:'+(el('compact').checked?'1':'0'))
 el('shortcut').onchange=()=>native?.postMessage('shortcut:'+el('shortcut').value)
 el('checkUpdate').onclick=()=>{el('version').textContent='Checking…';native?.postMessage('update')}
@@ -502,10 +601,9 @@ function wrapped(){
    c.font='600 '+size+'px Segoe UI, sans-serif';c.fillStyle=color;c.fillText(txt,x,y,width)
  }
  const date=t=>new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'})
- label(brand.pet.toUpperCase()+'   /   WRAPPED',60,90,32,mint)
+ label((brand===brands.both?'DOT + CLAWD':brand.pet.toUpperCase())+'   /   WRAPPED',60,90,32,mint)
  label(date(ps[0].t)+' – '+date(data.now),60,148,34,lilac)
- const img=el('dot')
- if(img.naturalWidth){c.imageSmoothingEnabled=false;c.drawImage(img,690,0,226,226)}
+ data.pals.forEach((p,i)=>{const n=data.pals.length>1?192:226;drawPal(c,data.pals.length>1?540+192*i:690,data.pals.length>1?14:0,n,p,p.mood,0)})
  label(fmt(r.sums[0]),55,313,112)
  label('tokens this week',60,370,40,lilac)
  const peak=Math.max(1,...ps.map(p=>p.v[0]))
@@ -520,20 +618,29 @@ function wrapped(){
    const x=60+i%2*435,y=776+Math.floor(i/2)*130
    label(k,x,y,26,lilac);label(v,x,y+58,44,'white',405)
  })
- label('TOKENPALS    ✦    '+brand.name.toUpperCase(),60,1040,24,mint)
+ label('TOKENPALS    ✦    '+(brand===brands.both?'CODEX + CLAUDE':brand.name.toUpperCase()),60,1040,24,mint)
  el('githubCard').src='profile.svg?'+data.source
 }
-el('dot').addEventListener('load',()=>{if(data&&!el('wrapped').hidden)wrapped()})
 el('png').onclick=()=>{
  const a=document.createElement('a')
- a.download=brand.pet.toLowerCase()+'-wrapped.png';a.href=el('recap').toDataURL();a.click()
+ a.download=brand.pet.toLowerCase().replaceAll(' ','-')+'-wrapped.png';a.href=el('recap').toDataURL();a.click()
+}
+const finished={}
+function together(r){
+ const both=data.source==='both'
+ el('together').hidden=!both
+ if(!both)return
+ const {codex:a,claude:b}=r.split,total=a.tokens+b.tokens,gap=total?Math.abs(a.tokens-b.tokens)/total*100:0
+ el('lead').textContent=!total?'No usage yet':gap<1?'Neck and neck':(a.tokens>b.tokens?'Dot':'Clawd')+' leads by '+gap.toFixed(0)+' points'
+ el('share').innerHTML=[['codex',a],['claude',b]].map(([k,v])=>v.tokens?'<div style="min-width:3px;background:'+tones[k]+';flex:'+v.tokens+'"></div>':'').join('')
+ el('versus').innerHTML=[['codex','Dot',a],['claude','Clawd',b]].map(([k,pet,v])=>'<div><h3><i class="chip" style="background:'+tones[k]+'"></i>'+pet+' · '+(total?Math.round(100*v.tokens/total):0)+'%</h3>'+[['Tokens',fmt(v.tokens)],['Est. cost',money(v.cost)],['Prompts',fmt(v.prompts)]].map(([n,x])=>'<div class="line"><span>'+n+'</span><b>'+x+'</b></div>').join('')+'</div>').join('')
 }
 function render(){
  if(!data)return
  if(document.body.dataset.source!==(data.source||'codex'))dress()
  if(!el('wrapped').hidden)wrapped()
  if(!initialized)init()
- wardrobe()
+ wardrobe();theme()
  const stamp=t=>new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})
  el('limits').replaceChildren(...(data.limits||[]).map(w=>{
    const box=document.createElement('div')
@@ -548,9 +655,21 @@ function render(){
  const r=data[days],s=r.sums,usd=metric===4,format=usd?money:fmt
  el('title').textContent=(usd?'Estimated API cost':'Token usage')+(days?'':' · All time (local)')
  el('total').textContent=format(s[metric])
- el('dot').getAttribute('src')===gif(data.status+'-clear')||el('dot').setAttribute('src',gif(data.status+'-clear'))
- el('status').textContent=brand.name+' · '+({working:'Working',ready:'Ready',thinking:'Thinking'}[data.status])
- el('model').textContent=data.model||'No model recorded'
+ const mood={working:'Working',ready:'Ready',thinking:'Thinking',sleeping:'Napping',happy:'Done'}
+ if(el('pals').querySelectorAll('canvas').length!==data.pals.length||el('pals').dataset.for!==data.source){
+  el('pals').dataset.for=data.source
+  el('pals').innerHTML=data.pals.map(()=>'<div><canvas class="pal" width="64" height="64" role="img"></canvas><div class="status"></div><div class="model"></div><div class="level"><span></span><progress></progress></div></div>').join('')
+ }
+ data.pals.forEach((p,i)=>{
+  const box=el('pals').children[i],g=p.growth,find=q=>box.querySelector(q)
+  if(p.completed>(finished[p.source]??Infinity))party[p.source]=Date.now()+3840
+  finished[p.source]=p.completed
+  find('canvas').setAttribute('aria-label',brands[p.source].pet)
+  find('.status').textContent=p.name+' · '+mood[p.mood];find('.model').textContent=p.model||'No model recorded'
+  find('.level span').textContent='Level '+g.level
+  find('progress').max=g.to-g.from;find('progress').value=g.xp-g.from;find('.level').title=fmt(g.xp)+' / '+fmt(g.to)+' XP'
+ })
+ animate(true);together(r)
  const minutes=Math.floor(r.ms/60000)
  el('tiles').innerHTML=[['Prompts',fmt(r.prompts)],['Coding time',(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m'],['Files edited',fmt(r.files)],['Lines added','+'+fmt(r.lines)]].map(([k,v],i)=>'<div class="tile"><div class="row">'+k+'<svg viewBox="0 0 24 24"><path d="'+icons[i]+'"/></svg></div><b>'+v+'</b></div>').join('')
  const points=r.points,peak=points.reduce((a,b)=>a.v[metric]>=b.v[metric]?a:b),max=peak.v[metric]
@@ -559,10 +678,11 @@ function render(){
  const hint=()=>el('legend').textContent=max?'Peak · '+span(peak)+'  /  '+format(max)+(usd?'':' tokens'):'No usage recorded'
  hint()
  el('chart').replaceChildren(...points.map((p,i)=>{
-   const b=document.createElement('button'),val=p.v[metric],str=span(p)+' · '+format(val)+(usd?'':' tokens')
+   const b=document.createElement('button'),val=p.v[metric],part=p.part&&[p.part.codex[usd?1:0],p.part.claude[usd?1:0]],str=span(p)+' · '+format(val)+(usd?'':' tokens')+(part?'  /  Codex '+format(part[0])+' · Claude '+format(part[1]):'')
+   const cut=part&&val?100*part[0]/val:0
    b.className='bar';b.setAttribute('aria-label',str)
    const tick=days===1?i%4===0:days===7||i%Math.ceil(points.length/6)===0
-   b.innerHTML='<i style="height:'+(max?val/max*100:0)+'%;'+(!val?'background:var(--s0)':usd?'background:linear-gradient(#86edd4,#359f92)':'')+'"></i>'+(tick?'<span>'+label(p)+'</span>':'')
+   b.innerHTML='<i style="height:'+(max?val/max*100:0)+'%;'+(!val?'background:var(--s0)':part?'background:linear-gradient(to top,'+tones.codex+' '+cut+'%,'+tones.claude+' '+cut+'%)':usd?'background:linear-gradient(#86edd4,#359f92)':'')+'"></i>'+(tick?'<span>'+label(p)+'</span>':'')
    b.onmouseenter=b.onfocus=()=>el('legend').textContent=str;b.onmouseleave=b.onblur=hint;return b
  }))
  el('rate').textContent=(s[1]?100*s[3]/s[1]:0).toFixed(1)+'% of input cached'

@@ -1,26 +1,28 @@
 using System;
 using System.Drawing;
+using System.Collections.Generic;
 using System.Drawing.Drawing2D;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
-// A small always-on-top window with the pal and today's usage.
+// A small always-on-top window with the pals and today's usage.
 class CompactForm:Form {
  [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
- readonly string home,store;
+ readonly string store;
  readonly float scale;
  readonly Action open;
  readonly Font small,big;
  readonly StringFormat line=new StringFormat(StringFormatFlags.NoWrap){Trimming=StringTrimming.EllipsisCharacter};
- string source="",status="",tokens="Reading history…",cost="",file="";
- Image pal;
+ string source="",status="",tokens="Reading history…",cost="";
+ List<Pal> pals=new List<Pal>();
+ readonly Bitmap cell=new Bitmap(128,128,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+ readonly Timer clock=new Timer{Interval=80};
  bool hover,moved,framed;
  Point grab;
  public event EventHandler Changed;
  public bool On{get;private set;}
- public CompactForm(string home,string store,Icon icon,float scale,Action open){
-  this.home=home;this.store=store;this.scale=scale;this.open=open;
+ public CompactForm(string store,Icon icon,float scale,Action open){
+  this.store=store;this.scale=scale;this.open=open;
   Text="Tokenpals compact";Icon=icon;
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;
   StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
@@ -33,6 +35,7 @@ class CompactForm:Form {
   var area=Screen.PrimaryScreen.WorkingArea;
   Location=new Point(Read("CompactX",area.Right-Width-S(16)),Read("CompactY",area.Bottom-Height-S(16)));
   SystemEvents.DisplaySettingsChanged+=OnDisplay;
+  clock.Tick+=delegate{for(int i=0;i<pals.Count;i++)Invalidate(PalBox(i));};
  }
  int S(float n){return (int)Math.Round(n*scale);}
  int Read(string name,int other){
@@ -42,14 +45,20 @@ class CompactForm:Form {
  public void Begin(){if(Read("Compact",0)==1)Turn(true);}
  public void Turn(bool on){
   On=on;Write("Compact",on?1:0);
-  if(on){Keep();Show();Animate(true);}else{Hide();Animate(false);}
+  if(on){Keep();Show();clock.Start();}else{Hide();clock.Stop();}
   if(Changed!=null)Changed(this,EventArgs.Empty);
  }
- public void Report(string source,string status,long today,double price){
+ public void Report(string source,string status,long today,double price,List<Pal> pals){
   this.source=source;this.status=status;
   tokens=today.ToString("N0");cost="tokens today · $"+price.ToString("F2");
+  this.pals=pals;
+  int width=S(pals.Count>1?300:236),grow=width-Width;
+  // Near the right side the window grows to the left.
+  if(grow!=0){
+   var a=Screen.FromRectangle(Bounds).WorkingArea;bool right=Left+Width/2>a.Left+a.Width/2;
+   SetBounds(right?Left-grow:Left,Top,width,Height);
+  }
   if(IsHandleCreated)Frame();
-  if(Visible)Animate(true);
   Invalidate();
  }
  // Keeps the window reachable after a drag or a monitor change.
@@ -58,21 +67,8 @@ class CompactForm:Form {
   Location=new Point(Math.Max(a.Left,Math.Min(Left,a.Right-Width)),Math.Max(a.Top,Math.Min(Top,a.Bottom-Height)));
  }
  void OnDisplay(object sender,EventArgs e){if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)Keep);}
- void OnFrame(object sender,EventArgs e){
-  try{if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)delegate{Invalidate(PalBox);});}catch(InvalidOperationException){}
- }
- Rectangle PalBox{get{int n=S(72);return new Rectangle(S(6),(Height-n)/2,n,n);}}
+ Rectangle PalBox(int i){int n=S(72);return new Rectangle(S(6)+i*S(62),(Height-n)/2,n,n);}
  Rectangle CloseBox{get{return new Rectangle(Width-S(24),S(4),S(20),S(20));}}
- void Animate(bool show){
-  var want=show&&status!=""?(source=="Claude"?"clawd-":"")+status+"-clear.gif":"";
-  if(want==file)return;
-  file=want;
-  if(pal!=null){ImageAnimator.StopAnimate(pal,OnFrame);pal.Dispose();pal=null;}
-  if(want=="")return;
-  // Reading into memory leaves the file free for updates.
-  try{pal=Image.FromStream(new MemoryStream(File.ReadAllBytes(Path.Combine(home,want))));ImageAnimator.Animate(pal,OnFrame);}
-  catch(Exception){pal=null;}
- }
  protected override bool ShowWithoutActivation{get{return true;}}
  protected override CreateParams CreateParams{
   // WS_EX_TOOLWINDOW keeps it out of Alt+Tab. WS_EX_TOPMOST applies before the first activation.
@@ -87,24 +83,23 @@ class CompactForm:Form {
  void Frame(){
   if(!framed)return;
   // Windows expects the color as 0x00BBGGRR.
-  int color=source=="Claude"?0x323E5C:0x62363E;
+  var edge=PalArt.Edge(source);int color=edge.R|edge.G<<8|edge.B<<16;
   try{DwmSetWindowAttribute(Handle,34,ref color,4);}catch(Exception){}
  }
  protected override void OnPaint(PaintEventArgs e){
-  bool claude=source=="Claude";
   var g=e.Graphics;
-  g.Clear(claude?Color.FromArgb(38,38,36):Color.FromArgb(21,21,33));
-  if(!framed)using(var edge=new Pen(claude?Color.FromArgb(92,62,50):Color.FromArgb(62,54,98)))g.DrawRectangle(edge,0,0,Width-1,Height-1);
-  if(pal!=null){
-   ImageAnimator.UpdateFrames(pal);
+  g.Clear(PalArt.Back(source));
+  if(!framed)using(var edge=new Pen(PalArt.Edge(source)))g.DrawRectangle(edge,0,0,Width-1,Height-1);
+  for(int i=0;i<pals.Count;i++){
+   // Enlarging whole pixels first keeps them even at any display scale.
+   using(var c=Graphics.FromImage(cell)){c.Clear(Color.Transparent);PalArt.Draw(c,new Rectangle(0,0,128,128),pals[i],pals[i].Mood,PalArt.Now);}
    g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.PixelOffsetMode=PixelOffsetMode.Half;
-   g.DrawImage(pal,PalBox);
+   g.DrawImage(cell,PalBox(i));
   }
   g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-  float x=S(84),w=Width-x-S(8);
-  var accent=claude?Color.FromArgb(232,146,115):Color.FromArgb(189,168,255);
-  var head=source==""?"Tokenpals":source+" · "+(status==""?"":char.ToUpper(status[0])+status.Substring(1));
-  using(var b=new SolidBrush(accent))g.DrawString(head,small,b,new RectangleF(x,S(8),w-S(16),S(20)),line);
+  float x=S(pals.Count>1?146:84),w=Width-x-S(8);
+  var head=source==""?"Tokenpals":source=="Both"?"Codex + Claude":source+" · "+(status==""?"":char.ToUpper(status[0])+status.Substring(1));
+  using(var b=new SolidBrush(PalArt.Accent(source)))g.DrawString(head,small,b,new RectangleF(x,S(8),w-S(16),S(20)),line);
   using(var b=new SolidBrush(Color.White))g.DrawString(tokens,cost==""?small:big,b,new RectangleF(x-S(2),S(24),w+S(6),S(32)),line);
   using(var b=new SolidBrush(Color.FromArgb(176,176,190)))g.DrawString(cost,small,b,new RectangleF(x,S(53),w,S(20)),line);
   if(hover){
@@ -139,7 +134,7 @@ class CompactForm:Form {
   base.OnFormClosing(e);
  }
  protected override void Dispose(bool disposing){
-  if(disposing){SystemEvents.DisplaySettingsChanged-=OnDisplay;Animate(false);small.Dispose();big.Dispose();line.Dispose();}
+  if(disposing){SystemEvents.DisplaySettingsChanged-=OnDisplay;clock.Dispose();cell.Dispose();small.Dispose();big.Dispose();line.Dispose();}
   base.Dispose(disposing);
  }
 }

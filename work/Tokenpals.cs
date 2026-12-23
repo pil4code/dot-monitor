@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="2.1.0";
+ const string VersionText="2.2.0";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -92,10 +92,11 @@ class MonitorForm:Form {
  NotifyIcon tray=new NotifyIcon();
  ContextMenuStrip menu=new ContextMenuStrip();
  CompactForm compact;
- string source="";
+ Pets pets;
+ readonly Dictionary<string,Pal> before=new Dictionary<string,Pal>();
  bool stay=true,quit=false,checking=false;
  DateTime nextCheck=DateTime.MinValue;
- long completed=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+ readonly long launched=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
  static Mutex guard;
  static EventWaitHandle wake;
  System.Windows.Forms.Timer wakeTimer=new System.Windows.Forms.Timer();
@@ -147,6 +148,11 @@ class MonitorForm:Form {
   if(msg.StartsWith("compact")){
    if(msg!="compact?")compact.Turn(msg=="compact:1");
    else Say("compact:"+(compact.On?"1":"0"));
+   return;
+  }
+  if(msg.StartsWith("pets")){
+   if(msg!="pets?")pets.Turn(msg=="pets:1");
+   else Say("pets:"+(pets.On?"1":"0"));
    return;
   }
   try{
@@ -202,17 +208,33 @@ class MonitorForm:Form {
     menu.Items[1].Text=String.Format("{0} prompts  ·  USD {1:F2} est.",d["prompts"],Convert.ToDouble(d["price"]));
     menu.Items[2].Text="Discord · "+d["discord"];
     heading.Text=name.ToUpperInvariant()+"   /   TODAY   ·   "+d["status"];
-    heading.ForeColor=name=="Claude"?Color.FromArgb(232,146,115):Color.FromArgb(189,168,255);
-    open.BackColor=name=="Claude"?Color.FromArgb(122,62,43):Color.FromArgb(61,51,99);
+    heading.ForeColor=PalArt.Accent(name);
+    open.BackColor=PalArt.Button(name);
     usage.Text=Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     details.Text=menu.Items[1].Text;
     connection.Text=menu.Items[2].Text;
     tray.Text=name+" · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
-    compact.Report(name,(string)d["status"],Convert.ToInt64(d["today"]),Convert.ToDouble(d["price"]));
-    long end=Convert.ToInt64(d["completed"]);
-    // Switching tools can reveal an older completion, which is not news.
-    if((bool)d["notify"]&&end>completed&&name==source)tray.ShowBalloonTip(4000,name+" finished","A task is complete.",ToolTipIcon.Info);
-    completed=Math.Max(completed,end);source=name;
+    var pals=new List<Pal>();
+    foreach(object p in (System.Collections.IEnumerable)d["pals"])pals.Add(new Pal((Dictionary<string,object>)p));
+    compact.Report(name,(string)d["status"],Convert.ToInt64(d["today"]),Convert.ToDouble(d["price"]),pals);
+    pets.Report(pals);
+    foreach(var p in pals){
+     Pal old;
+     // Switching tools can reveal an older completion or level, which is not news.
+     if(before.TryGetValue(p.Source,out old)){
+      bool notify=(bool)d["notify"];
+      if(p.Completed>Math.Max(old.Completed,launched)){
+       pets.Cheer(p.Source,"Done!","Task finished");
+       if(notify)tray.ShowBalloonTip(4000,p.Name+" finished","A task is complete.",ToolTipIcon.Info);
+      }
+      if(p.Level>old.Level){
+       string pet=p.Source=="claude"?"Clawd":"Dot";
+       pets.Cheer(p.Source,"Level "+p.Level+"!","See the wardrobe");
+       if(notify)tray.ShowBalloonTip(4000,pet+" reached level "+p.Level,"See what is new in Settings.",ToolTipIcon.Info);
+      }
+     }
+    }
+    before.Clear();foreach(var p in pals)before[p.Source]=p;
     if((bool)d["updates"]&&DateTime.UtcNow>=nextCheck)CheckUpdate(false);
    }
   }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}
@@ -237,18 +259,23 @@ class MonitorForm:Form {
   menu.Items.Add("Open Tokenpals",null,delegate{Restore();});
   var toggle=new ToolStripMenuItem("Compact window",null,delegate{compact.Turn(!compact.On);});
   menu.Items.Add(toggle);
+  var pet=new ToolStripMenuItem("Desktop pets",null,delegate{pets.Turn(!pets.On);});
+  menu.Items.Add(pet);
   menu.Items.Add("Check for updates",null,delegate{Restore();CheckUpdate(true);});
   menu.Items.Add("Exit",null,delegate{quit=true;Close();});
   SetupSummary(scale);tray.Visible=true;
-  compact=new CompactForm(Home,ShortcutPath,Icon,scale,Restore);
+  PalArt.Load(Home);
+  pets=new Pets(ShortcutPath,scale,Restore);
+  pets.Changed+=delegate{pet.Checked=pets.On;Say("pets:"+(pets.On?"1":"0"));};
+  compact=new CompactForm(ShortcutPath,Icon,scale,Restore);
   compact.Changed+=delegate{toggle.Checked=compact.On;Say("compact:"+(compact.On?"1":"0"));};
-  Shown+=delegate{compact.Begin();};
+  Shown+=delegate{compact.Begin();pets.Begin();};
   wakeTimer.Interval=500;wakeTimer.Tick+=delegate{if(wake.WaitOne(0))Restore();};wakeTimer.Start();
   if(silent){WindowState=FormWindowState.Minimized;ShowInTaskbar=false;}
   Shown+=delegate{if(silent){Hide();ShowInTaskbar=true;}};
   Shown+=LoadMonitor;
   FormClosing+=(s,e)=>{if(stay&&!quit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-  FormClosed+=delegate {compact.Dispose();tray.Dispose();wakeTimer.Dispose();try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
+  FormClosed+=delegate {compact.Dispose();pets.Dispose();tray.Dispose();wakeTimer.Dispose();try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
  }
  async void LoadMonitor(object sender,EventArgs args){
   try{

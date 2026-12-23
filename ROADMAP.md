@@ -5,6 +5,12 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.2
+
+- Both view with combined Codex and Claude usage
+- Desktop pets that work, nap and celebrate on the taskbar
+- Levels from active days, with hats, laptops and backgrounds to unlock
+
 ## Added in 2.1
 
 - Compact window that stays on top with your pal and today’s usage
@@ -43,7 +49,7 @@
 
 ## Exploring
 
-- Optional desktop pet and new Dot animations
+- More pet animations and wardrobe items
 - A portable mode and redacted share cards
 
 [Suggest a feature](https://github.com/pil4code/tokenpals/issues/new/choose) or vote on an existing issue. These are ideas, not scheduled releases.

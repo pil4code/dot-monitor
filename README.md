@@ -21,17 +21,27 @@ See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Wi
 2. Run setup and open Tokenpals. Windows needs .NET Framework 4.8 and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Initial indexing can take a minute on a large history.
 3. Use **Settings** for sign-in startup, tray behavior, completion alerts, themes and daily update checks. Right-click the Tokenpals icon in the tray for a quick summary or to exit. Quit any previous standalone Discord helper before enabling sharing.
 
-## Switch between Codex and Claude
+## Switch between Codex, Claude and Both
 
-Use the two large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Tokenpals remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
+Use the large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd. The switch changes the mascot, colors, usage, tray summary, Wrapped card and Discord activity, and Tokenpals remembers your choice. Each side keeps its own theme, accent, glow and Discord application ID.
 
 Turn on **Settings → Windows → Switch to the tool I’m using** to change sides automatically. The side with your newest prompt is shown. If you pick a side yourself, it stays until your next prompt.
+
+**Both** adds the two sides together. You get combined totals, a chart split by tool, and a card that shows how Dot and Clawd compare. Discord shows the tool you used last.
 
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
 ## Keep your pal on top
 
-Turn on **Compact window** from the tray menu or **Settings** for a small always-on-top window with Dot or Clawd, their status and today’s tokens and estimated cost. Drag it anywhere, double-click it to open the dashboard, or right-click it for options. It remembers its place.
+Turn on **Compact window** from the tray menu or **Settings** for a small always-on-top window with Dot or Clawd, their status and today’s tokens and estimated cost. Drag it anywhere, double-click it to open the dashboard, or right-click it for options. It remembers its place. In **Both**, it shows both pals.
+
+## Desktop pets
+
+Turn on **Desktop pets** from the tray menu or **Settings** and your pal stands on the taskbar. It works when your tool works, naps after five quiet minutes and celebrates when a task finishes. Click it for today’s usage, double-click it for the dashboard, or drag it and let go to drop it somewhere else. Pets hide on a monitor that shows a full-screen app.
+
+## Levels and wardrobe
+
+Each pal levels up from the days you use its tool. An active day gives 10 XP, plus up to 10 more for your streak. Tokens don’t count, so spending more never helps. Levels unlock hats, laptops and dashboard backgrounds in **Settings**, from a cap at level 2 to deep space at level 11. Hats and laptops also show on the desktop pets and compact window, but not on Discord.
 
 ## Explore
 

@@ -6,7 +6,7 @@ def bob(mode,k):
  if mode=='sleeping':return 5+round(math.sin(t))
  if mode=='happy':return -round(abs(5*math.sin(3*t)))
  return round(math.sin(2*t))
-def draw(mode,k,clear=False):
+def draw(mode,k,clear=False,shadow=True):
  im=Image.new('RGBA',(64,64)) if clear else Image.new('RGB',(64,64),'#050404')
  d=ImageDraw.Draw(im)
  def box(x,y,w,h,c):d.rectangle((x,y,x+w-1,y+h-1),'#'+c)
@@ -18,7 +18,7 @@ def draw(mode,k,clear=False):
     box(a-1,b,3,1,'c79a80');box(a,b-1,1,3,'fff4ea')
  body,shade,light='d97757','b95d40','e58d6f'
  y=25+bob(mode,k)
- box(14,52,36,2,'040509')
+ if shadow:box(14,52,36,2,'040509')
  # The feet stay on the ground while the body bobs.
  for a in (18,24,37,43):
   box(a,y+20,3,(7 if mode=='happy' else 51-y-20+1),shade if a in (24,37) else body)

@@ -5,10 +5,14 @@ sys.path.insert(0,'work/lib');sys.path.insert(0,'work')
 from PIL import Image, ImageDraw
 import dot,clawd
 pets={'codex':dot,'claude':clawd};moods=['working','thinking','ready','sleeping','happy'];gear=['cap','headphones','wizard','crown','mint','rose','gold']
+# Without a shadow the feet have to reach the ground, which is row 54.
+drop={'codex':{'thinking':1,'ready':1,'sleeping':-1,'happy':3},'claude':{'thinking':2,'ready':2,'sleeping':2,'happy':2}}
 sheet=Image.new('RGBA',(64*48,64*len(pets)*len(moods)))
-for i,pet in enumerate(pets.values()):
+for i,(name,pet) in enumerate(pets.items()):
  for j,mood in enumerate(moods):
-  for k in range(48):sheet.paste(pet.draw(mood,k,True),(64*k,64*(i*len(moods)+j)))
+  for k in range(48):
+   cell=Image.new('RGBA',(64,64));cell.paste(pet.draw(mood,k,True,False),(0,drop[name].get(mood,0)))
+   sheet.paste(cell,(64*k,64*(i*len(moods)+j)))
 sheet.save('outputs/pals.png',optimize=True)
 # The laptop keeps its shape and only changes color: edge, lid light, lid, line, base light, base dark, latch.
 metal={'mint':('1f5b50','b8f5e3','63cdb0','84dcc4','c8f7ea','2c7263','3f9a85'),'rose':('70334b','ffd3e1','ee8fb0','f6a9c3','ffdce7','8c4560','b9607f'),'gold':('6e4d12','fff0b8','e9b93f','f4cd62','fff3c4','8a6420','b98a2a')}
@@ -53,4 +57,4 @@ extra=Image.new('RGBA',(64*len(gear),128))
 for i,pet in enumerate(pets):
  for j,name in enumerate(gear):extra.paste(item(name,pet),(64*j,64*i))
 extra.save('outputs/gear.png',optimize=True)
-json.dump({'pals':list(pets),'moods':moods,'gear':gear,'bob':{p:{m:[a.bob(m,k) for k in range(48)] for m in moods} for p,a in pets.items()}},open('outputs/pals.json','w',newline='\n'),separators=(',',':'))
+json.dump({'pals':list(pets),'moods':moods,'gear':gear,'bob':{p:{m:[a.bob(m,k)+drop[p].get(m,0) for k in range(48)] for m in moods} for p,a in pets.items()}},open('outputs/pals.json','w',newline='\n'),separators=(',',':'))

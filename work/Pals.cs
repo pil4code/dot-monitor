@@ -60,7 +60,44 @@ static class PalArt {
  public static Color Edge(string name){return name=="Claude"?Color.FromArgb(92,62,50):name=="Both"?Color.FromArgb(88,60,80):Color.FromArgb(62,54,98);}
  public static Color Button(string name){return name=="Claude"?Color.FromArgb(122,62,43):name=="Both"?Color.FromArgb(110,58,84):Color.FromArgb(61,51,99);}
 }
-// A pal that stands on the taskbar. Only its pixels are visible and clickable.
+// Finds the top edges of open windows that a pet can stand on.
+static class Ledges {
+ [StructLayout(LayoutKind.Sequential)] public struct Box{public int L,T,R,B;}
+ delegate bool Each(IntPtr window,IntPtr extra);
+ [DllImport("user32.dll")] static extern bool EnumWindows(Each each,IntPtr extra);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+ [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+ [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+ [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window,int index);
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Box box);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
+ [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
+ // The compact window is a tool window, but a nice seat.
+ public static IntPtr Compact;
+ static bool Solid(IntPtr w,out Box b){
+  b=new Box();
+  if(!IsWindowVisible(w)||IsIconic(w))return false;
+  // Overlays, tool windows and pets cannot carry or hide anything.
+  if(w!=Compact&&(GetWindowLong(w,-20)&0x80000A0)!=0)return false;
+  if(!GetWindowRect(w,out b)||b.R-b.L<120||b.B-b.T<40)return false;
+  int cloaked;if(DwmGetWindowAttribute(w,14,out cloaked,4)==0&&cloaked!=0)return false;
+  var name=new System.Text.StringBuilder(64);GetClassName(w,name,64);var c=name.ToString();
+  return c!="Progman"&&c!="WorkerW"&&c!="Shell_TrayWnd"&&c!="Shell_SecondaryTrayWnd"&&c!="Windows.UI.Core.CoreWindow";
+ }
+ public static bool Place(IntPtr w,out Box b){return Solid(w,out b)&&!IsZoomed(w);}
+ // The nearest visible edge at or below a height. A window in front hides the edges behind it.
+ public static IntPtr Below(int x,int from,int headroom,out int top){
+  var front=new List<Box>();IntPtr found=IntPtr.Zero;int best=int.MaxValue;
+  EnumWindows((w,extra)=>{
+   Box b;if(!Solid(w,out b))return true;
+   if(!IsZoomed(w)&&x>=b.L&&x<=b.R&&b.T>=from&&b.T<best&&b.T-headroom>=Screen.FromPoint(new Point(x,b.T)).Bounds.Top&&!front.Exists(f=>x>=f.L&&x<=f.R&&b.T>f.T&&b.T<f.B)){best=b.T;found=w;}
+   front.Add(b);return true;
+  },IntPtr.Zero);
+  top=best;return found;
+ }
+}
+// A pal that stands on the taskbar or on a window. Only its pixels are visible and clickable.
 class PetForm:Form {
  [StructLayout(LayoutKind.Sequential)] struct Spot{public int X,Y;public Spot(int x,int y){X=x;Y=y;}}
  [StructLayout(LayoutKind.Sequential,Pack=1)] struct Blend{public byte Op,Flags,Alpha,Format;}
@@ -81,7 +118,12 @@ class PetForm:Form {
  string first,second;
  string shown="";
  DateTime happy=DateTime.MinValue,talk=DateTime.MinValue;
- double speed;bool falling,holding,moved;Point grab;
+ double speed;bool falling,holding,moved,dropped;Point grab;
+ // The seat is where the pet stands now. Home is the window it was put on, and it returns there.
+ IntPtr seat,home;int seatX,homeX;
+ DateTime look=DateTime.MinValue,quick=DateTime.MinValue;
+ int Feet{get{return Top+bubble+54*zoom;}set{Top=value-bubble-54*zoom;}}
+ int Headroom{get{return 44*zoom;}}
  public PetForm(Pal pal,float scale,int left,Action open,Action hide,Action<int> placed){
   this.pal=pal;this.scale=scale;this.open=open;this.placed=placed;
   zoom=Math.Max(1,(int)Math.Round(2*scale));bubble=S(38);
@@ -102,7 +144,7 @@ class PetForm:Form {
  public Point Middle{get{return new Point(Left+Width/2,Top+Height/2);}}
  Rectangle Area{get{return Screen.FromPoint(Middle).WorkingArea;}}
  public void Land(){
-  if(holding||falling)return;
+  if(holding||falling||seat!=IntPtr.Zero)return;
   var a=Area;
   Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Floor(a));
  }
@@ -113,17 +155,47 @@ class PetForm:Form {
   if(on==Visible)return;
   if(on){Land();shown="";Show();Paint();clock.Start();}else{clock.Stop();holding=false;Hide();}
  }
+ void Fall(){seat=IntPtr.Zero;speed=0;falling=true;clock.Interval=15;}
  void Step(){
-  if(falling){
-   speed+=S(2);int floor=Floor(Area),y=Top+(int)speed;
-   if(y>=floor){
-    y=floor;
-    // One small bounce, then stand still.
-    if(speed>S(14))speed=-speed*.3;else{falling=false;clock.Interval=80;Land();placed(Left);}
-   }
-   Top=y;
-  }
+  if(falling)Drop();else if(!holding)Sit();
   Paint();
+ }
+ void Drop(){
+  int from=Feet,ground=Area.Bottom,top;IntPtr below=IntPtr.Zero;
+  speed=Math.Min(speed+S(2),S(48));
+  if(speed>0){below=Ledges.Below(Middle.X,from-1,Headroom,out top);if(below!=IntPtr.Zero&&top<ground)ground=top;else below=IntPtr.Zero;}
+  int y=from+(int)speed;
+  if(speed>0&&y>=ground){
+   y=ground;
+   // One small bounce, then stand still.
+   if(speed>S(14))speed=-speed*.3;
+   else{
+    falling=false;clock.Interval=80;seat=below;Ledges.Box b;
+    if(seat!=IntPtr.Zero&&Ledges.Place(seat,out b))seatX=Middle.X-b.L;
+    if(dropped){dropped=false;home=seat;homeX=seatX;placed(Left);}
+   }
+  }
+  Feet=y;Land();
+ }
+ void Sit(){
+  var now=DateTime.UtcNow;Ledges.Box b;
+  if(seat!=IntPtr.Zero){
+   if(!Ledges.Place(seat,out b)){Fall();return;}
+   // Ride along, and stay on the edge when the window gets narrower.
+   int x=b.L+Math.Max(0,Math.Min(seatX,b.R-b.L))-Width/2;
+   if(x!=Left||Feet!=b.T){Left=x;Feet=b.T;quick=now.AddMilliseconds(600);}
+   clock.Interval=now<quick?15:80;
+  }
+  if(now<look)return;
+  look=now.AddMilliseconds(300);
+  int top;
+  if(seat!=IntPtr.Zero&&Ledges.Below(Middle.X,Feet,Headroom,out top)!=seat){Fall();return;}
+  if(home==IntPtr.Zero||seat==home)return;
+  if(!Ledges.IsWindow(home)){home=IntPtr.Zero;return;}
+  if(!Ledges.Place(home,out b))return;
+  int back=b.L+Math.Max(0,Math.Min(homeX,b.R-b.L));
+  if(Ledges.Below(back,b.T,Headroom,out top)!=home)return;
+  Left=back-Width/2;Feet=b.T-S(30);Fall();
  }
  new void Paint(){
   if(!IsHandleCreated)return;
@@ -165,13 +237,13 @@ class PetForm:Form {
  }
  protected override void OnMouseDown(MouseEventArgs e){
   base.OnMouseDown(e);
-  if(e.Button==MouseButtons.Left){holding=true;falling=false;moved=false;grab=e.Location;clock.Interval=80;}
+  if(e.Button==MouseButtons.Left){holding=true;moved=false;grab=e.Location;clock.Interval=80;}
  }
  protected override void OnMouseMove(MouseEventArgs e){
   base.OnMouseMove(e);
   if(!holding||e.Button!=MouseButtons.Left)return;
   if(!moved&&Math.Abs(e.X-grab.X)+Math.Abs(e.Y-grab.Y)<S(5))return;
-  moved=true;Location=new Point(Left+e.X-grab.X,Top+e.Y-grab.Y);
+  moved=true;falling=false;seat=home=IntPtr.Zero;Location=new Point(Left+e.X-grab.X,Top+e.Y-grab.Y);
  }
  protected override void OnMouseUp(MouseEventArgs e){
   base.OnMouseUp(e);
@@ -180,7 +252,10 @@ class PetForm:Form {
   if(moved){
    // Come back to the nearest screen before falling.
    var a=Area;Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Math.Max(a.Top-bubble,Math.Min(Top,Floor(a))));
-   speed=0;falling=true;clock.Interval=15;}
+   // Letting go a little below an edge still counts as putting the pet on it.
+   int top;if(Ledges.Below(Middle.X,Feet-S(34),Headroom,out top)!=IntPtr.Zero&&top<Feet)Feet=top;
+   dropped=true;Fall();
+  }
   else if(e.Button==MouseButtons.Left){
    if(DateTime.UtcNow<talk){talk=DateTime.MinValue;Paint();}
    else Speak(Short(pal.Today)+" tokens","$"+pal.Price.ToString("F2")+" · Level "+pal.Level);

@@ -16,7 +16,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="2.2.1";
+ const string VersionText="2.2.2";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -268,6 +268,7 @@ class MonitorForm:Form {
   pets=new Pets(ShortcutPath,scale,Restore);
   pets.Changed+=delegate{pet.Checked=pets.On;Say("pets:"+(pets.On?"1":"0"));};
   compact=new CompactForm(ShortcutPath,Icon,scale,Restore);
+  Ledges.Compact=compact.Handle;
   compact.Changed+=delegate{toggle.Checked=compact.On;Say("compact:"+(compact.On?"1":"0"));};
   Shown+=delegate{compact.Begin();pets.Begin();};
   wakeTimer.Interval=500;wakeTimer.Tick+=delegate{if(wake.WaitOne(0))Restore();};wakeTimer.Start();

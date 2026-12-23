@@ -41,7 +41,7 @@ Turn on **Compact window** from the tray menu or **Settings** for a small always
 
 ![Dot and Clawd celebrating a finished task](https://github.com/pil4code/tokenpals/releases/download/v2.2.1/pets.png)
 
-Turn on **Desktop pets** from the tray menu or **Settings** and your pal stands on the taskbar. It works when your tool works, naps after five quiet minutes and celebrates when a task finishes. Click it for today’s usage, double-click it for the dashboard, or drag it and let go to drop it somewhere else. Pets hide on a monitor that shows a full-screen app.
+Turn on **Desktop pets** from the tray menu or **Settings** and your pal stands on the taskbar. It works when your tool works, naps after five quiet minutes and celebrates when a task finishes. Click it for today’s usage, double-click it for the dashboard, or drag it and let go to put it on the taskbar or on top of any window. It moves along with the window, drops down when the window is covered or minimized, and hops back when it returns. Pets hide on a monitor that shows a full-screen app.
 
 ## Levels and wardrobe
 

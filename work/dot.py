@@ -6,7 +6,7 @@ def bob(mode,k):
  if mode=='sleeping':return 3+round(math.sin(t))
  if mode=='happy':return -round(abs(5*math.sin(3*t)))
  return round(2*math.sin(2*t))
-def draw(mode,k,clear=False):
+def draw(mode,k,clear=False,shadow=True):
  im=Image.new('RGBA',(64,64)) if clear else Image.new('RGB',(64,64),'#0c0d13')
  d=ImageDraw.Draw(im)
  def box(x,y,w,h,c):d.rectangle((x,y,x+w-1,y+h-1),'#'+c)
@@ -17,7 +17,7 @@ def draw(mode,k,clear=False):
    box(a,b,1,1,'515570')
    if (k+10*j)%48<10:
     box(a-1,b,3,1,'989ec7');box(a,b-1,1,3,'fffaff')
- oval(15,51,34,4,'040509')
+ if shadow:oval(15,51,34,4,'040509')
  x=31
  y=30+bob(mode,k)
  for dy,col in [(2,'828ba9'),(1,'bbc5df'),(0,'e6eafb'),(-1,'f6f7ff')]:

@@ -80,6 +80,7 @@ proc.stdout.once('data',async b=>{
   assert.deepEqual([duo.source,duo.lead,duo[0].sums[0],duo.prefs.theme],['both','claude',113120,'Dusk'])
   assert.deepEqual([duo[0].split.codex.tokens,duo[0].split.claude.tokens,duo[0].split.codex.prompts+duo[0].split.claude.prompts],[120,113000,duo[0].prompts])
   assert.deepEqual(duo.pals.map(p=>[p.source,p.today,p.growth.level,p.growth.xp]),[['codex',120,1,10],['claude',113000,1,10]])
+  assert.match(duo.pages[0],/113\.1K tokens/);assert.equal(duo.model,'test + Claude Opus 5.6');assert.equal(duo.pages.length,4)
   for(const n of [0,1,7,30]){
    assert.equal(duo[n].points.reduce((a,p)=>a+p.part.codex[0]+p.part.claude[0],0),duo[n].sums[0])
    assert.equal(duo[n].projects.reduce((a,p)=>a+p.tokens,0),duo[n].sums[0])

@@ -27,7 +27,7 @@ Use the large buttons at the top. **Codex** shows Dot and **Claude** shows Clawd
 
 Turn on **Settings → Windows → Switch to the tool I’m using** to change sides automatically. The side with your newest prompt is shown. If you pick a side yourself, it stays until your next prompt.
 
-**Both** adds the two sides together. You get combined totals, a chart split by tool, and a card that shows how Dot and Clawd compare. Discord shows the tool you used last.
+**Both** adds the two sides together. You get combined totals, a chart split by tool, and a card that shows how Dot and Clawd compare. Discord shows both pals together with combined usage.
 
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 

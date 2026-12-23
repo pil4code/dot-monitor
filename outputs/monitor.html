@@ -217,7 +217,7 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.2.0</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.2.1</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -344,7 +344,7 @@ function dress(){
  el('applicationId').disabled=both
  el('theme').replaceChildren(...Object.keys(brand.themes).map(n=>new Option(n,n)))
  el('markdown').value='!['+who+' activity](./tokenpals.svg)'
- el('appHint').textContent=both?'Discord shows the tool you used last. Pick Codex or Claude above to change an application ID.':brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
+ el('appHint').textContent=both?'Discord shows Dot and Clawd together with combined usage. Pick Codex or Claude above to change an application ID.':brand===brands.claude?'You can leave this empty. Claude then shares through your Codex application, and Discord still shows Claude.':'Used for Claude too, unless you save a separate ID there.'
  el('limitNote').hidden=brand===brands.claude
  el('aboutClaude').hidden=brand===brands.codex;el('aboutCodex').hidden=brand===brands.claude
  el('year').replaceChildren();calKey='';initialized=false;el('saveMsg').textContent=''
@@ -434,12 +434,13 @@ el('cards').innerHTML=labels.map((n,i)=>'<label class="field">'+n+'<input type="
 function selected(){return [0,1,2,3].filter(i=>el('card'+i).checked)}
 function preview(){
  if(!initialized)return
- const state=el('state').value||data.status,ids=selected(),who=brands[data.lead],src=gifRoot+who.gif+state+'.gif'
+ const state=el('state').value||data.status,ids=selected(),both=data.source==='both',who=both?{name:'Codex + Claude',pet:'Dot and Clawd'}:brands[data.lead]
+ const each=data.pals.map(p=>el('state').value||p.status),src=gifRoot+(both?'duo-'+each.join('-'):who.gif+state)+'.gif'
  for(const o of el('activityType').options)o.textContent=o.value[0].toUpperCase()+o.value.slice(1)+(o.value==='listening'?' to ':' ')+who.name
  el('activityTitle').textContent=el('activityType').selectedOptions[0].textContent
  el('headline').textContent=data.pages[ids[card%ids.length]]||'Select a card'
  el('subtitle').textContent=el(state).value.trim()||(el('showModel').checked?data.model:'')
- el('action').textContent=who.name+' - '+state
+ el('action').textContent=both?data.pals.map((p,i)=>p.name+' '+each[i]).join(' · '):who.name+' - '+state
  el('previewPet').alt=who.pet
  if(el('previewPet').getAttribute('src')!==src)el('previewPet').src=src
  const prefix=el('activityType').value==='listening'?'♫ ':''

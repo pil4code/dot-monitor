@@ -300,17 +300,19 @@ function connect(settings,index=0,live=null) {
     const settings=now()
     const snapshot=live?live.read():stats(settings,page++)
     let {activity,latest}=snapshot
+    // The combined view brings its own name, picture and status line.
+    const who=snapshot.name||names[settings.source]||'Codex'
     if(live){
       const {pages,status,model}=snapshot
       const text=settings.captions[status]||(settings.showModel?model:'')
       // Discord rejects text shorter than two characters.
       const caption=text?.length>1?text:undefined
-      activity={name:names[settings.source]||'Codex',type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
-        assets:{large_image:settings.icon.replace('{status}',mascot(settings.source,status)),large_text:(names[settings.source]||'Codex')+' - '+status},
+      activity={name:who,type:discordType(settings),details:pages[settings.cards[page++%settings.cards.length]],state:caption,
+        assets:{large_image:settings.icon.replace('{status}',snapshot.art||mascot(settings.source,status)),large_text:snapshot.line||who+' - '+status},
         timestamps:settings.timer?{start:Math.floor(launched/1000)}:undefined}
     }
     const value = settings.idleMinutes>0 && Date.now()-latest>settings.idleMinutes*60000 ? null : activity
-    if(live&&!value)live.idle='Hidden · '+(names[settings.source]||'Codex')+' idle for '+settings.idleMinutes+'+ min'
+    if(live&&!value)live.idle='Hidden · '+who+' idle for '+settings.idleMinutes+'+ min'
     if (JSON.stringify(value)===last && Date.now()-sent<60000) return
     sent=Date.now()
     last = JSON.stringify(value)

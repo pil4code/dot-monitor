@@ -41,6 +41,6 @@ function both(){
    sessions:x.sessions+y.sessions,ms:x.ms+y.ms,prompts:x.prompts+y.prompts,files:x.files+y.files,lines:x.lines+y.lines,projects:merge('projects'),models:merge('models'),efforts:merge('efforts'),hours:sum(x.hours,y.hours),split:{codex:cut(x),claude:cut(y)}}
  }
  for(const [t,v] of Object.entries(b.daily))a.daily[t]=(a.daily[t]||0)+v
- return {...a,source:'both',pals:[...a.pals,...b.pals]}
+ return {...a,source:'both',model:'GPT-6.3 Astra + Claude Opus 5.6',pals:[...a.pals,...b.pals]}
 }
 module.exports=source=>source==='both'?both():make(source)

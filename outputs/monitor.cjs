@@ -39,7 +39,8 @@ let lead
 function snapshot(view=options.shown(prefs)){
   const both=view==='both',found=(both?sides:[view]).map(s=>[s,gather(s)])
   const main=(found.find(([s])=>s===prefs.source)||found[0])[1]
-  const {status,activity,completed,pages,latest}=main,skipped=found.reduce((n,[,s])=>n+s.skipped,0)
+  let {status,pages,latest}=main,model=main.activity.state
+  const {completed}=main,skipped=found.reduce((n,[,s])=>n+s.skipped,0)
   const loaded=found.flatMap(([source,s])=>s.loaded.map(f=>[source,f]))
   const now=Date.now(), today=new Date().setHours(0,0,0,0)
   const day=n=>new Date(today).setDate(new Date(today).getDate()+n)
@@ -122,9 +123,19 @@ function snapshot(view=options.shown(prefs)){
     if(name==='This month')row.forecast=row.cost*(c-a)/Math.max(now-a,86400000)
     comparisons.push(row)
   }
-  // Discord always shows one tool, which is the one in use.
-  if(view===options.shown(prefs))lead={status,model:activity.state,pages,latest}
-  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model:activity.state,skipped,daily,profileBest,completed,pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),0:report(0),1:report(1),7:report(7),30:report(30)}
+  const reports={0:report(0),1:report(1),7:report(7),30:report(30)}
+  let together
+  if(both){
+    const all=Object.fromEntries(found),r=reports[1],short=n=>n.toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})
+    status=['working','thinking','ready'].find(s=>sides.some(n=>all[n].status===s))
+    latest=Math.max(...sides.map(n=>all[n].latest))
+    model=sides.map(n=>all[n].activity.state?.split(' · ')[0]).filter(Boolean).join(' + ').slice(0,128)
+    pages=['$'+r.sums[4].toFixed(2)+' est. today | '+short(r.sums[0])+' tokens',r.files+' files today | +'+r.lines.toLocaleString('en-US')+' lines',
+      r.prompts+' prompts today | '+(r.ms<3600000?Math.floor(r.ms/60000)+'m':(r.ms/3600000).toFixed(1)+'h')+' coding',short(r.sums[1])+' input | '+short(r.sums[2])+' output']
+    together={name:sides.map(n=>names[n]).join(' + '),art:'duo-'+sides.map(n=>all[n].status).join('-'),line:sides.map(n=>names[n]+' '+all[n].status).join(' · ')}
+  }
+  if(view===options.shown(prefs))lead={status,model,pages,latest,...together}
+  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest,completed,pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
@@ -245,7 +256,7 @@ const server=http.createServer(async(req,res)=>{
     }else if(['icon.png','pals.png','gear.png','pals.json'].includes(key)){
       res.setHeader('Content-Type',key.endsWith('.json')?'application/json':'image/png')
       res.end(fs.readFileSync(local(key)))
-    }else if(!key||/^(clawd-)?(working|thinking|ready)\.gif$/.test(key)){
+    }else if(!key||/^((clawd-)?|duo-(working|thinking|ready)-)(working|thinking|ready)\.gif$/.test(key)){
       res.setHeader('Content-Type',key?'image/gif':'text/html; charset=utf-8')
       res.end(fs.readFileSync(local(key||'monitor.html')))
     }else res.writeHead(404).end()

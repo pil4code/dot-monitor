@@ -5,6 +5,10 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.2.1
+
+- Discord activity with Dot and Clawd together in the Both view
+
 ## Added in 2.2
 
 - Both view with combined Codex and Claude usage

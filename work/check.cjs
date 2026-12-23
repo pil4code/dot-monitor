@@ -41,6 +41,19 @@ for(const [source,name] of [['codex','Codex'],['claude','Claude']]){
   const {activity}=sent.at(-1).args
   assert.equal(activity.name,name);assert.equal(activity.assets.large_text,name+' - ready')
 }
+{
+  const socket=new EventEmitter()
+  net.createConnection=()=>socket
+  socket.setTimeout=()=>{};socket.write=s.write
+  connect(prefs.validate({both:true,idleMinutes:0}),0,{read:()=>({status:'working',pages:['Test'],model:'A + B',name:'Codex + Claude',art:'duo-working-ready',line:'Codex working · Claude ready'})})
+  socket.emit('data',b)
+  const {activity}=sent.at(-1).args
+  assert.equal(activity.name,'Codex + Claude');assert.equal(activity.state,'A + B')
+  assert.match(activity.assets.large_image,/duo-working-ready\.gif$/);assert.equal(activity.assets.large_text,'Codex working · Claude ready')
+}
+assert.equal(prefs.discordId(prefs.validate({both:true,applicationId:id,source:'claude',claude:{applicationId:other}})),id)
+assert.equal(prefs.discordId(prefs.validate({both:true,claude:{applicationId:other}})),other)
+for(const a of ['working','thinking','ready'])for(const c of ['working','thinking','ready'])assert(fs.existsSync(path.join(__dirname,'../outputs/duo-'+a+'-'+c+'.gif')))
 const {claudeCost,modelName}=require('../outputs/claude.cjs')
 const million={input_tokens:1e6}
 for(const [model,price] of [['claude-opus-5-6',4],['claude-opus-5',5],['claude-opus-4-8',5],['claude-opus-4-5-20251101',5],['claude-opus-4-1-20250805',15],['claude-opus-4-20250514',15],

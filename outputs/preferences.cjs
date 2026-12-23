@@ -58,7 +58,8 @@ function view({claude,duo,...p},side=p.source){
   return side==='claude'?{...p,...claude}:p
 }
 // One Discord application is enough, because the activity carries its own name.
-const discordId=p=>view(p).applicationId||p.applicationId||p.claude.applicationId
+// The combined view uses the first one saved, so it stays connected when the tool in use changes.
+const discordId=p=>!p.both&&view(p).applicationId||p.applicationId||p.claude.applicationId
 function merge(now,p,side=now.source){
   if(side==='both')return {...p,...pick(now),source:now.source,claude:now.claude,duo:pick(p)}
   p={...p,duo:now.duo}

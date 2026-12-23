@@ -43,7 +43,8 @@ function snapshot(view=options.shown(prefs)){
   const {completed}=main,skipped=found.reduce((n,[,s])=>n+s.skipped,0)
   const loaded=found.flatMap(([source,s])=>s.loaded.map(f=>[source,f]))
   const now=Date.now(), today=new Date().setHours(0,0,0,0)
-  const day=n=>new Date(today).setDate(new Date(today).getDate()+n)
+  // Building each date anew keeps midnight right where clocks change at midnight.
+  const move=(t,n)=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n).getTime()},day=n=>move(today,n)
   let first=today
   for(const [,f] of loaded){
     for(const t of f.hours?.keys()||[])first=Math.min(first,t)
@@ -52,7 +53,7 @@ function snapshot(view=options.shown(prefs)){
   function report(n){
     const from=n?day(1-n):new Date(first).setHours(0,0,0,0), points=[]
     const step=n?1:Math.max(1,Math.ceil((today-from+86400000)/86400000/32))
-    for(let t=from;t<day(1);t=n===1?t+3600000:new Date(t).setDate(new Date(t).getDate()+step))
+    for(let t=from;t<day(1);t=n===1?t+3600000:move(t,step))
       points.push({t,v:Array(8).fill(0),...both&&{part:{codex:[0,0],claude:[0,0]}}})
     const sums=Array(8).fill(0), files=new Set(), intervals=[]
     const projects=new Map(),models=new Map(),efforts=new Map(),hours=Array(168).fill(0)
@@ -135,7 +136,7 @@ function snapshot(view=options.shown(prefs)){
     together={name:sides.map(n=>names[n]).join(' + '),art:'duo-'+sides.map(n=>all[n].status).join('-'),line:sides.map(n=>names[n]+' '+all[n].status).join(' · ')}
   }
   if(view===options.shown(prefs))lead={status,model,pages,latest,...together}
-  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest,completed,pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
+  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
@@ -150,7 +151,7 @@ function profileCard(d){
   <g font-family="Segoe UI, sans-serif" fill="#f4f1ff">
   <text x="28" y="36" fill="${label}" font-size="13" letter-spacing="2">${both?'CODEX + CLAUDE':claude?'CLAUDE':'CODEX'}  /  LAST 7 DAYS</text>
   <text x="28" y="84" font-size="30" font-weight="700">${r.sums[0].toLocaleString('en-US')} tokens</text>
-  <text x="28" y="114" font-size="16">${r.prompts} prompts · ${values.filter(Boolean).length} active days</text>
+  <text x="28" y="114" font-size="16">${r.prompts.toLocaleString('en-US')} prompts · ${values.filter(Boolean).length} active days</text>
   <text x="28" y="144" fill="#aaaac4" font-size="12">Tokenpals · ${new Date(d.now).toLocaleDateString('en-US',{dateStyle:'medium'})}</text>
   ${bars}</g></svg>`
 }
@@ -202,7 +203,7 @@ async function refresh(){
     if(initial){
       discord()
       // Read the other tool's history early, so the first switch does not have to wait for it.
-      setTimeout(()=>{try{gather(other())}catch(e){console.error(e.message)}warm=true},4000)
+      setTimeout(()=>{try{side(other(),gather(other()),Date.now())}catch(e){console.error(e.message)}warm=true},4000)
     }
     report()
   }).finally(()=>{reading=null})

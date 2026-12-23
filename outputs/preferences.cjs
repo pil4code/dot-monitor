@@ -29,17 +29,25 @@ function validate(p){
     duo:{theme:pickFrom(['Dusk','Dawn'],p.duo?.theme,'Dusk'),accent:color(p.duo?.accent,'#e39ab4'),look:looks(p.duo?.look),...outfit(p.duo)},
     notify:!!p.notify,follow:!!p.follow,tray:p.tray!==false,updates:p.updates!==false}
 }
+// Replaces only the values that are not valid, so one mistake does not reset the rest.
+function repair(p){
+  const good={...p,enabled:false}
+  for(const k of ['activityType','cards','interval','idleMinutes','applicationId'])try{validate({...defaults,[k]:p[k]})}catch{delete good[k]}
+  try{validate({...defaults,claude:p.claude})}catch{good.claude={...p.claude,applicationId:''}}
+  try{return validate({...good,enabled:p.enabled??!!p.applicationId})}catch{return validate(good)}
+}
 function load(){
   if(!fs.existsSync(file))return validate(defaults)
   const text=fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')
+  let p
   try{
-    const p=JSON.parse(text)
+    p=JSON.parse(text)
     return validate({...p,enabled:p.enabled??!!p.applicationId})
   }catch(e){
     // Start with defaults instead of failing, and keep a copy of what could not be read.
     console.error('Settings unreadable:',e.message)
     try{fs.writeFileSync(file+'.unreadable',text)}catch{}
-    return validate(defaults)
+    try{return repair(p)}catch{return validate(defaults)}
   }
 }
 function save(p){

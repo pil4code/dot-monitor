@@ -19,6 +19,8 @@ class CompactForm:Form {
  readonly Timer clock=new Timer{Interval=80};
  bool hover,moved,framed;
  Point grab;
+ // Where the user put it. Every width and monitor change starts from here, so it never drifts.
+ Rectangle spot;
  public event EventHandler Changed;
  public bool On{get;private set;}
  public CompactForm(string store,Icon icon,float scale,Action open){
@@ -32,9 +34,10 @@ class CompactForm:Form {
   var menu=new ContextMenuStrip();
   menu.Items.Add("Open dashboard",null,delegate{open();});
   menu.Items.Add("Hide compact window",null,delegate{Turn(false);});
-  ContextMenuStrip=menu;
+  ContextMenuStrip=menu;Popup.Watch(menu);
   var area=Screen.PrimaryScreen.WorkingArea;
   Location=new Point(Read("CompactX",area.Right-Width-S(16)),Read("CompactY",area.Bottom-Height-S(16)));
+  spot=Bounds;
   SystemEvents.DisplaySettingsChanged+=OnDisplay;
   clock.Tick+=delegate{for(int i=0;i<pals.Count;i++)Invalidate(PalBox(i));};
  }
@@ -46,28 +49,29 @@ class CompactForm:Form {
  public void Begin(){if(Read("Compact",0)==1)Turn(true);}
  public void Turn(bool on){
   On=on;Write("Compact",on?1:0);
-  if(on){Keep();Show();clock.Start();}else{Hide();clock.Stop();}
+  if(on){Arrange(Width);Show();clock.Start();}else{Hide();clock.Stop();}
   if(Changed!=null)Changed(this,EventArgs.Empty);
  }
  public void Report(string source,string status,long today,double price,List<Pal> pals){
   this.source=source;this.status=status;
   tokens=today.ToString("N0");cost="tokens today · $"+price.ToString("F2");
   this.pals=pals;
-  int width=S(pals.Count>1?300:236),grow=width-Width;
-  // Near the right side the window grows to the left.
-  if(grow!=0){
-   var a=Screen.FromRectangle(Bounds).WorkingArea;bool right=Left+Width/2>a.Left+a.Width/2;
-   SetBounds(right?Left-grow:Left,Top,width,Height);
-  }
+  int width=S(pals.Count>1?300:236);
+  if(width!=Width)Arrange(width);
   if(IsHandleCreated)Frame();
   Invalidate();
+ }
+ void Arrange(int width){
+  // Near the right side the window grows to the left.
+  var a=Screen.FromRectangle(spot).WorkingArea;bool right=spot.Left+spot.Width/2>a.Left+a.Width/2;
+  SetBounds(right?spot.Right-width:spot.Left,spot.Top,width,Height);Keep();
  }
  // Keeps the window reachable after a drag or a monitor change.
  void Keep(){
   var a=Screen.FromRectangle(Bounds).WorkingArea;
   Location=new Point(Math.Max(a.Left,Math.Min(Left,a.Right-Width)),Math.Max(a.Top,Math.Min(Top,a.Bottom-Height)));
  }
- void OnDisplay(object sender,EventArgs e){if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)Keep);}
+ void OnDisplay(object sender,EventArgs e){if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)delegate{Arrange(Width);});}
  Rectangle PalBox(int i){int n=S(72);return new Rectangle(S(6)+i*S(62),(Height-n)/2,n,n);}
  Rectangle CloseBox{get{return new Rectangle(Width-S(24),S(4),S(20),S(20));}}
  protected override bool ShowWithoutActivation{get{return true;}}
@@ -123,7 +127,7 @@ class CompactForm:Form {
  protected override void OnMouseUp(MouseEventArgs e){
   base.OnMouseUp(e);
   if(e.Button!=MouseButtons.Left)return;
-  if(moved){Keep();Write("CompactX",Left);Write("CompactY",Top);Write("CompactW",Width);}
+  if(moved){Keep();spot=Bounds;Write("CompactX",Left);Write("CompactY",Top);Write("CompactW",Width);}
   else if(CloseBox.Contains(e.Location)&&CloseBox.Contains(grab))Turn(false);
  }
  protected override void OnMouseDoubleClick(MouseEventArgs e){

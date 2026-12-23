@@ -78,7 +78,7 @@ async function switching(){
   assert.equal(live.state,'Hidden · Codex idle for 15+ min')
   const before=sent.length
   for(const source of ['claude','codex','claude','codex','claude']){live.settings=make(source,'x');live.refresh();await wait(20)}
-  await wait(2700)
+  await wait(4200)
   assert.equal(sent.length,before+1);assert.equal(opened,1)
   assert.equal(sent.at(-1).args.activity.name,'Claude');assert.equal(sent.at(-1).args.activity.state,undefined)
   socket.emit('data',frame(1,{cmd:'SET_ACTIVITY',evt:'ERROR',data:{message:'Nope'}}))

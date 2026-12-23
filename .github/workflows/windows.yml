@@ -19,6 +19,8 @@ jobs:
         run: node work/check.cjs
       - name: Test isolated dashboard
         run: node work/test-app.cjs
+      - name: Test damaged files and odd logs
+        run: node work/test-data.cjs
       - name: Build Windows installer
         shell: powershell
         run: |

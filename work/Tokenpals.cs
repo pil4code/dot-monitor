@@ -8,6 +8,7 @@ using Microsoft.Win32;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Net;
 using System.Security.Cryptography;
 using Microsoft.Web.WebView2.WinForms;
@@ -16,7 +17,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="2.2.2";
+ const string VersionText="2.2.3";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -87,6 +88,7 @@ class MonitorForm:Form {
     Math.Max(a.Top,Math.Min(p.Y-box.Height-8,a.Bottom-box.Height-6)));
   };
   tray.DoubleClick+=delegate{summary.Close();Restore();};
+  Popup.Watch(summary);
   FormClosed+=delegate{summary.Dispose();};
  }
  NotifyIcon tray=new NotifyIcon();
@@ -97,6 +99,7 @@ class MonitorForm:Form {
  bool stay=true,quit=false,checking=false;
  DateTime nextCheck=DateTime.MinValue;
  readonly long launched=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+ [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
  static Mutex guard;
  static EventWaitHandle wake;
  System.Windows.Forms.Timer wakeTimer=new System.Windows.Forms.Timer();
@@ -127,7 +130,8 @@ class MonitorForm:Form {
   bool first;
   guard=new Mutex(true,@"Local\Pil4code.DotMonitor.Instance",out first);
   wake=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Pil4code.DotMonitor.Show");
-  if(!first){wake.Set();return;}
+  // Only the app the user just opened may bring the running window to the front.
+  if(!first){AllowSetForegroundWindow(-1);wake.Set();return;}
   SetCurrentProcessExplicitAppUserModelID("Pil4code.DotMonitor");
   SetProcessDPIAware();
   Application.EnableVisualStyles();
@@ -170,7 +174,11 @@ class MonitorForm:Form {
   try{
    using(var client=new WebClient()){
     client.Headers["User-Agent"]="Tokenpals/"+VersionText;
-    var json=await client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/tokenpals/releases/latest");
+    var active=DateTime.UtcNow;
+    client.DownloadProgressChanged+=delegate{active=DateTime.UtcNow;};
+    var asked=client.DownloadStringTaskAsync("https://api.github.com/repos/pil4code/tokenpals/releases/latest");
+    await Alive(asked,client,()=>active);
+    var json=asked.Result;
     dynamic release=new JavaScriptSerializer().DeserializeObject(json);
     string tag=release["tag_name"];
     if(new Version(tag.TrimStart('v'))<=new Version(VersionText)){Say("Up to date · "+VersionText);return;}
@@ -186,7 +194,8 @@ class MonitorForm:Form {
      string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","Updates",Guid.NewGuid().ToString("N"));
      Directory.CreateDirectory(dir);
      string target=Path.Combine(dir,name);
-     await client.DownloadFileTaskAsync(url,target);
+     active=DateTime.UtcNow;
+     await Alive(client.DownloadFileTaskAsync(url,target),client,()=>active);
      using(var stream=File.OpenRead(target))using(var sha=SHA256.Create()){
        if("sha256:"+BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant()!=digest)throw new Exception();
      }
@@ -197,10 +206,32 @@ class MonitorForm:Form {
   }catch{Say("Update unavailable or verification failed");}
   finally{checking=false;}
  }
+ // WebClient waits forever on a silent connection, which would block every later check.
+ static async Task Alive(Task work,WebClient client,Func<DateTime> active){
+  while(await Task.WhenAny(work,Task.Delay(1000))!=work)
+   if(DateTime.UtcNow-active()>TimeSpan.FromSeconds(30)){client.CancelAsync();throw new TimeoutException();}
+  await work;
+ }
  async void Watch(){
+  int wait=2000;
+  while(!closed){
+   string line=null;
+   try{line=await worker.StandardOutput.ReadLineAsync();}catch(Exception){}
+   if(closed)return;
+   if(line!=null){wait=2000;Take(line);continue;}
+   // The usage service stopped. Start it again and show its new address.
+   menu.Items[2].Text=connection.Text="Restarting…";
+   await Task.Delay(wait);wait=Math.Min(wait*2,60000);
+   if(closed)return;
+   try{
+    var next=await StartWorker();
+    if(closed)return;
+    if(next!=null){address=next;if(web.CoreWebView2!=null)web.CoreWebView2.Navigate(address);}
+   }catch(Exception){}
+  }
+ }
+ void Take(string line){
   try{
-   while(!IsDisposed){
-    string line=await worker.StandardOutput.ReadLineAsync();if(line==null)break;
     var d=new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(line);
     stay=(bool)d["tray"];
     string name=(string)d["source"];
@@ -236,7 +267,6 @@ class MonitorForm:Form {
     }
     before.Clear();foreach(var p in pals)before[p.Source]=p;
     if((bool)d["updates"]&&DateTime.UtcNow>=nextCheck)CheckUpdate(false);
-   }
   }catch(Exception ex){if(!IsDisposed)Say(ex.Message);}
  }
  static Icon LoadIcon(Size size){
@@ -250,8 +280,8 @@ class MonitorForm:Form {
   var area=Screen.PrimaryScreen.WorkingArea;
   float scale; using(var g=CreateGraphics())scale=g.DpiX/96;
   Size=new Size(Math.Min(area.Width,(int)(1190*scale)),Math.Min(area.Height,(int)(910*scale)));
-  MinimumSize=new Size(480,440);
-  web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
+  MinimumSize=new Size(Math.Min(area.Width,(int)(480*scale)),Math.Min(area.Height,(int)(440*scale)));
+  AddWeb();
   // The tray needs the image drawn for small sizes.
   tray.Icon=LoadIcon(SystemInformation.SmallIconSize);tray.Text="Tokenpals";tray.ContextMenuStrip=menu;
   foreach(string s in new[]{"Reading history…","Today","Discord"})menu.Items.Add(s).Enabled=false;
@@ -274,28 +304,56 @@ class MonitorForm:Form {
   wakeTimer.Interval=500;wakeTimer.Tick+=delegate{if(wake.WaitOne(0))Restore();};wakeTimer.Start();
   if(silent){WindowState=FormWindowState.Minimized;ShowInTaskbar=false;}
   Shown+=delegate{if(silent){Hide();ShowInTaskbar=true;}};
+  // A finished update leaves its installer behind.
+  Shown+=delegate{ThreadPool.QueueUserWorkItem(x=>{try{Directory.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","Updates"),true);}catch(Exception){}});};
   Shown+=LoadMonitor;
   FormClosing+=(s,e)=>{if(stay&&!quit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-  FormClosed+=delegate {compact.Dispose();pets.Dispose();tray.Dispose();wakeTimer.Dispose();try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
+  FormClosed+=delegate {closed=true;compact.Dispose();pets.Dispose();tray.Dispose();wakeTimer.Dispose();try{if(worker!=null&&!worker.HasExited)worker.Kill();}catch{}};
+ }
+ bool closed;
+ string address;
+ DateTime revived=DateTime.MinValue;
+ void AddWeb(){web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);}
+ async Task<string> StartWorker(){
+  var root=AppDomain.CurrentDomain.BaseDirectory;
+  var node=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"pi-node\current\node.exe");
+  if(File.Exists(Path.Combine(root,"node.exe")))node=Path.Combine(root,"node.exe");
+  var start=new ProcessStartInfo(File.Exists(node)?node:"node.exe","monitor.cjs");
+  start.WorkingDirectory=root;start.CreateNoWindow=true;start.UseShellExecute=false;start.RedirectStandardOutput=true;
+  worker=Process.Start(start);
+  var url=await worker.StandardOutput.ReadLineAsync();
+  return url!=null&&url.StartsWith("http://127.0.0.1:")?url:null;
+ }
+ async Task OpenPage(){
+  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DotMonitor","WebView"));
+  await web.EnsureCoreWebView2Async(env);
+  var page=web.CoreWebView2;
+  page.DocumentTitleChanged+=delegate {Text=page.DocumentTitle;};
+  page.NavigationStarting+=(s,e)=>{if(e.Uri==address)return;e.Cancel=true;if(e.IsUserInitiated&&e.Uri.StartsWith("https://platform.claude.com/"))Process.Start(e.Uri);};
+  page.WebMessageReceived+=(s,e)=>{if(e.Source==address)Settings(e.TryGetWebMessageAsString());};
+  page.ProcessFailed+=(s,e)=>{
+   if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited)BeginInvoke((Action)Revive);
+   else if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited)page.Reload();
+  };
+  page.Navigate(address);
+ }
+ // The page's browser process ended, so its control is useless. Replace it.
+ async void Revive(){
+  try{
+   var soon=revived.AddSeconds(30)-DateTime.UtcNow;
+   Controls.Remove(web);web.Dispose();web=new WebView2();AddWeb();
+   if(soon>TimeSpan.Zero)await Task.Delay(soon);
+   if(closed)return;
+   revived=DateTime.UtcNow;
+   await OpenPage();
+  }catch(Exception){}
  }
  async void LoadMonitor(object sender,EventArgs args){
   try{
-   var root=AppDomain.CurrentDomain.BaseDirectory;
-   var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-   var node=Path.Combine(local,@"pi-node\current\node.exe");
-   if(File.Exists(Path.Combine(root,"node.exe")))node=Path.Combine(root,"node.exe");
-   var start=new ProcessStartInfo(File.Exists(node)?node:"node.exe","monitor.cjs");
-   start.WorkingDirectory=root;start.CreateNoWindow=true;start.UseShellExecute=false;start.RedirectStandardOutput=true;
-   worker=Process.Start(start);
-   var url=await worker.StandardOutput.ReadLineAsync();
+   address=await StartWorker();
+   if(address==null)throw new Exception("The local usage service could not start.");
    Watch();
-   if(url==null||!url.StartsWith("http://127.0.0.1:"))throw new Exception("The local usage service could not start.");
-   var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(local,"DotMonitor","WebView"));
-   await web.EnsureCoreWebView2Async(env);
-   web.CoreWebView2.DocumentTitleChanged+=delegate {Text=web.CoreWebView2.DocumentTitle;};
-   web.CoreWebView2.NavigationStarting+=(s,e)=>{if(e.Uri==url)return;e.Cancel=true;if(e.IsUserInitiated&&e.Uri.StartsWith("https://platform.claude.com/"))Process.Start(e.Uri);};
-   web.CoreWebView2.WebMessageReceived+=(s,e)=>{if(e.Source==url)Settings(e.TryGetWebMessageAsString());};
-   web.CoreWebView2.Navigate(url);
-  }catch(Exception ex){MessageBox.Show(ex.Message,"Tokenpals");quit=true;Close();}
+   await OpenPage();
+  }catch(Exception ex){if(closed)return;MessageBox.Show(ex.Message,"Tokenpals");quit=true;Close();}
  }
 }

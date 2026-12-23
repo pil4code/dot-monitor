@@ -36,7 +36,8 @@ function read(file) {
 function consume(f,chunk) {
       const lines = (f.tail + chunk.toString('latin1')).split('\n')
       f.tail = lines.pop()
-      for (const line of lines) {
+      // One unusual line must not stop the rest from being read.
+      for (const line of lines) try {
         if (!/"type":\s*"(event_msg|turn_context|session_meta)"/.test(line.slice(0,125))) continue
         let e
         try { e = JSON.parse(Buffer.from(line,'latin1').toString('utf8')) } catch { continue }
@@ -124,18 +125,20 @@ function consume(f,chunk) {
         }
         f.days.set(key,d)
         f.latest = Math.max(time,f.latest||0)
-      }
+      } catch {}
 }
 const {createHash}=require('node:crypto')
+// A folder that cannot be read is skipped, so the others still count.
+function walk(dir){
+  try{return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)])}catch{return []}
+}
 function logPaths(){
   const byName=new Map()
   for(const folder of ['archived_sessions','sessions']){
-    const dir=path.join(home,folder)
-    if(!fs.existsSync(dir))continue
-    for(const name of fs.readdirSync(dir,{recursive:true})){
+    for(const name of walk(path.join(home,folder))){
       if(!/\.jsonl(\.zst)?$/.test(name))continue
       const key=path.basename(name,'.zst')
-      if(!name.endsWith('.zst')||!byName.has(key))byName.set(key,path.join(dir,name))
+      if(!name.endsWith('.zst')||!byName.has(key))byName.set(key,name)
     }
   }
   return byName.values()
@@ -342,7 +345,7 @@ function connect(settings,index=0,live=null) {
         socket.setTimeout(0)
         ready=true
         next(0)
-        if(live)live.refresh=()=>next(Math.max(0,2500-(Date.now()-sent)))
+        if(live)live.refresh=()=>next(Math.max(0,4000-(Date.now()-sent)))
       }
       if (msg.cmd==='SET_ACTIVITY') {
         refused=''
@@ -359,7 +362,7 @@ function connect(settings,index=0,live=null) {
     clearTimeout(timer)
     if(live?.stopped)return
     if(live){live.refresh=null;live.state=refused||'Waiting for Discord'}
-    if (!ready && index<9) return connect(settings,index+1,live)
+    if (!ready && !refused && index<9) return connect(settings,index+1,live)
     if(!live)console.log('Waiting for Discord desktop...')
     const retry=setTimeout(()=>connect(now(),0,live),refused?60000:15000)
     if(live)live.retry=retry

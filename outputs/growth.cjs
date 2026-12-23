@@ -17,19 +17,38 @@ function measure(days){
   return {xp,level,from:need(level),to:need(level+1),days:days.size}
 }
 let saved
+function recall(){
+  let text
+  try{text=fs.readFileSync(file,'utf8')}catch(e){
+    // Any other error may pass, so try again next time instead of starting over.
+    if(e.code!=='ENOENT')return
+    return saved={}
+  }
+  try{
+    const o=JSON.parse(text)
+    if(!o||typeof o!=='object'||Array.isArray(o))throw Error()
+    saved=o
+  }catch{
+    // Keep the damaged file, and recover the days that are still readable.
+    try{fs.writeFileSync(file+'.unreadable',text)}catch{return}
+    saved={}
+    for(const [,source,list] of text.matchAll(/"(codex|claude)"\s*:\s*\[([^\]]*)/g))saved[source]=list.match(/\d{4}-\d\d-\d\d(?=")/g)||[]
+  }
+}
 // Days are remembered, so removing old logs never lowers a level.
 function grow(source,times,now){
-  if(!saved)try{saved=JSON.parse(fs.readFileSync(file,'utf8'))||{}}catch{saved={}}
-  const valid=Array.isArray(saved[source])?saved[source].filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=stamp(now)):[]
+  if(!saved)recall()
+  const valid=Array.isArray(saved?.[source])?saved[source].filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)):[]
   const days=new Set(valid)
   for(const t of new Set(times))days.add(stamp(t))
-  if(days.size!==valid.length){
+  if(saved&&days.size!==valid.length){
     saved[source]=[...days].sort()
     try{
       fs.mkdirSync(path.dirname(file),{recursive:true})
       fs.writeFileSync(file+'.tmp',JSON.stringify(saved));fs.renameSync(file+'.tmp',file)
     }catch{}
   }
-  return {...measure(days),unlocks}
+  // A wrong clock must not remove later days from the file, so they are only left out here.
+  return {...measure(new Set([...days].filter(d=>d<=stamp(now)))),unlocks}
 }
 module.exports={grow,measure,unlocks}

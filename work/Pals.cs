@@ -96,6 +96,30 @@ static class Ledges {
   },IntPtr.Zero);
   top=best;return found;
  }
+ // The front window at a point. Overlays, tool windows and pets do not count.
+ public static IntPtr Front(Point p){
+  IntPtr found=IntPtr.Zero;
+  EnumWindows((w,extra)=>{
+   Box b;int cloaked;
+   if(!IsWindowVisible(w)||IsIconic(w)||(GetWindowLong(w,-20)&0x80000A0)!=0||!GetWindowRect(w,out b)||p.X<b.L||p.X>=b.R||p.Y<b.T||p.Y>=b.B)return true;
+   if(DwmGetWindowAttribute(w,14,out cloaked,4)==0&&cloaked!=0)return true;
+   found=w;return false;
+  },IntPtr.Zero);
+  return found;
+ }
+}
+// Closes a menu when the mouse is pressed outside it. Windows only does that for the app in front.
+static class Popup {
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+ static bool Pressed(){bool left=GetAsyncKeyState(1)!=0,right=GetAsyncKeyState(2)!=0;return left||right;}
+ public static void Watch(ToolStripDropDown menu){
+  var timer=new Timer{Interval=50};
+  timer.Tick+=delegate{if(Pressed()&&!menu.Bounds.Contains(Cursor.Position))menu.Close();};
+  // Reading the buttons once forgets the click that opened the menu.
+  menu.Opened+=delegate{Pressed();timer.Start();};
+  menu.Closed+=delegate{timer.Stop();};
+  menu.Disposed+=delegate{timer.Dispose();};
+ }
 }
 // A pal that stands on the taskbar or on a window. Only its pixels are visible and clickable.
 class PetForm:Form {
@@ -122,6 +146,8 @@ class PetForm:Form {
  // The seat is where the pet stands now. Home is the window it was put on, and it returns there.
  IntPtr seat,home;int seatX,homeX;
  DateTime look=DateTime.MinValue,quick=DateTime.MinValue;
+ // Where it last landed. If that monitor disappears, the pet comes back with it.
+ Point spot;
  int Feet{get{return Top+bubble+54*zoom;}set{Top=value-bubble-54*zoom;}}
  int Headroom{get{return 44*zoom;}}
  public PetForm(Pal pal,float scale,int left,Action open,Action hide,Action<int> placed){
@@ -131,11 +157,11 @@ class PetForm:Form {
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;AutoScaleMode=AutoScaleMode.None;
   StartPosition=FormStartPosition.Manual;Size=new Size(64*zoom,64*zoom+bubble);
   Location=new Point(left,0);
-  Location=new Point(left,Screen.PrimaryScreen.WorkingArea.Bottom-Height);Land();
+  Location=new Point(left,Screen.PrimaryScreen.WorkingArea.Bottom-Height);spot=Location;Land();
   var menu=new ContextMenuStrip();
   menu.Items.Add("Open dashboard",null,delegate{open();});
   menu.Items.Add("Hide desktop pets",null,delegate{hide();});
-  ContextMenuStrip=menu;
+  ContextMenuStrip=menu;Popup.Watch(menu);
   clock.Tick+=delegate{Step();};
  }
  int S(float n){return (int)Math.Round(n*scale);}
@@ -145,8 +171,8 @@ class PetForm:Form {
  Rectangle Area{get{return Screen.FromPoint(Middle).WorkingArea;}}
  public void Land(){
   if(holding||falling||seat!=IntPtr.Zero)return;
-  var a=Area;
-  Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Floor(a));
+  var a=Screen.FromPoint(new Point(spot.X+Width/2,spot.Y+Height/2)).WorkingArea;
+  Location=new Point(Math.Max(a.Left-Width/4,Math.Min(spot.X,a.Right-Width*3/4)),Floor(a));
  }
  public void Report(Pal next){pal=next;}
  public void Cheer(string line,string more){happy=DateTime.UtcNow.AddMilliseconds(3840);Speak(line,more);}
@@ -157,7 +183,7 @@ class PetForm:Form {
  }
  void Fall(){seat=IntPtr.Zero;speed=0;falling=true;clock.Interval=15;}
  void Step(){
-  if(falling)Drop();else if(!holding)Sit();
+  if(falling){clock.Interval=15;if(!holding)Drop();}else if(!holding)Sit();
   Paint();
  }
  void Drop(){
@@ -175,14 +201,19 @@ class PetForm:Form {
     if(dropped){dropped=false;home=seat;homeX=seatX;placed(Left);}
    }
   }
-  Feet=y;Land();
+  Feet=y;
+  if(!falling)spot=Location;
+  Land();
  }
+ // A window can be moved mostly off the screen. The pet stays where it can be grabbed.
+ bool Reachable(int x,int feet){return Array.Exists(Screen.AllScreens,s=>s.Bounds.Contains(x,feet-S(20)));}
  void Sit(){
   var now=DateTime.UtcNow;Ledges.Box b;
   if(seat!=IntPtr.Zero){
    if(!Ledges.Place(seat,out b)){Fall();return;}
    // Ride along, and stay on the edge when the window gets narrower.
    int x=b.L+Math.Max(0,Math.Min(seatX,b.R-b.L))-Width/2;
+   if(!Reachable(x+Width/2,b.T)){var a=Area;Left=Math.Max(a.Left-Width/4,Math.Min(x,a.Right-Width*3/4));Fall();return;}
    if(x!=Left||Feet!=b.T){Left=x;Feet=b.T;quick=now.AddMilliseconds(600);}
    clock.Interval=now<quick?15:80;
   }
@@ -194,8 +225,9 @@ class PetForm:Form {
   if(!Ledges.IsWindow(home)){home=IntPtr.Zero;return;}
   if(!Ledges.Place(home,out b))return;
   int back=b.L+Math.Max(0,Math.Min(homeX,b.R-b.L));
-  if(Ledges.Below(back,b.T,Headroom,out top)!=home)return;
-  Left=back-Width/2;Feet=b.T-S(30);Fall();
+  if(!Reachable(back,b.T)||Ledges.Below(back,b.T,Headroom,out top)!=home)return;
+  // Dropping in from above could catch the edge of another window, so step right onto it.
+  Left=back-Width/2;Feet=b.T;seat=home;seatX=homeX;
  }
  new void Paint(){
   if(!IsHandleCreated)return;
@@ -219,8 +251,7 @@ class PetForm:Form {
  void Bubble(Graphics g){
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
   int w=Math.Min(Width-2,(int)Math.Ceiling(Math.Max(g.MeasureString(first,bold).Width,g.MeasureString(second,plain).Width))+S(14)),h=bubble-S(3),r=S(12);
-  // Clawd is shorter than Dot, so the bubble sits a little lower.
-  int x=(Width-w)/2,y=pal.Source=="claude"&&pal.Hat=="none"?S(2):0;
+  int x=(Width-w)/2,y=0;
   using(var shape=new GraphicsPath())using(var back=new SolidBrush(PalArt.Back(pal.Name)))using(var edge=new Pen(PalArt.Accent(pal.Name),Math.Max(1f,scale)))
   using(var middle=new StringFormat(StringFormatFlags.NoWrap){Alignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter})using(var soft=new SolidBrush(Color.FromArgb(200,200,212))){
    shape.AddArc(x+1,y+1,r,r,180,90);shape.AddArc(x+w-r-1,y+1,r,r,270,90);shape.AddArc(x+w-r-1,y+h-r-1,r,r,0,90);shape.AddArc(x+1,y+h-r-1,r,r,90,90);shape.CloseFigure();
@@ -248,18 +279,27 @@ class PetForm:Form {
  protected override void OnMouseUp(MouseEventArgs e){
   base.OnMouseUp(e);
   if(!holding)return;
+  if(moved)Release();
+  else{
+   holding=false;
+   if(e.Button==MouseButtons.Left){
+    if(DateTime.UtcNow<talk){talk=DateTime.MinValue;Paint();}
+    else Speak(Short(pal.Today)+" tokens","$"+pal.Price.ToString("F2")+" · Level "+pal.Level);
+   }
+  }
+ }
+ // The lock screen and permission prompts can end a drag without a mouse-up.
+ protected override void OnMouseCaptureChanged(EventArgs e){base.OnMouseCaptureChanged(e);if(holding)Release();}
+ void Release(){
   holding=false;
-  if(moved){
-   // Come back to the nearest screen before falling.
-   var a=Area;Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Math.Max(a.Top-bubble,Math.Min(Top,Floor(a))));
-   // Letting go a little below an edge still counts as putting the pet on it.
-   int top;if(Ledges.Below(Middle.X,Feet-S(34),Headroom,out top)!=IntPtr.Zero&&top<Feet)Feet=top;
-   dropped=true;Fall();
-  }
-  else if(e.Button==MouseButtons.Left){
-   if(DateTime.UtcNow<talk){talk=DateTime.MinValue;Paint();}
-   else Speak(Short(pal.Today)+" tokens","$"+pal.Price.ToString("F2")+" · Level "+pal.Level);
-  }
+  if(!moved)return;
+  // Come back to the nearest screen before falling.
+  var a=Area;Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Math.Max(a.Top-bubble,Math.Min(Top,Floor(a))));
+  // Letting go a little below an edge still counts as putting the pet on it. The nearest edge wins.
+  int top,near=int.MinValue,from=Feet-S(34);
+  while(Ledges.Below(Middle.X,from,Headroom,out top)!=IntPtr.Zero&&top<Feet){near=top;from=top+1;}
+  if(near!=int.MinValue&&(top==int.MaxValue||Feet-near<=top-Feet))Feet=near;
+  dropped=true;Fall();
  }
  protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left)open();}
  protected override void OnFormClosing(FormClosingEventArgs e){if(e.CloseReason==CloseReason.UserClosing)e.Cancel=true;base.OnFormClosing(e);}
@@ -268,8 +308,6 @@ class PetForm:Form {
 // Shows one pet for each side in view.
 class Pets:IDisposable {
  [StructLayout(LayoutKind.Sequential)] struct Box{public int L,T,R,B;}
- [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);
- [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,int kind);
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Box box);
  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window,int index);
@@ -297,7 +335,7 @@ class Pets:IDisposable {
  public void Cheer(string source,string line,string more){PetForm pet;if(On&&pets.TryGetValue(source,out pet))pet.Cheer(line,more);}
  // Games, videos and presentations in full screen get their monitor to themselves. Other monitors keep their pets.
  static bool Busy(Rectangle s){
-  var window=GetAncestor(WindowFromPoint(new Point(s.Left+s.Width/2,s.Top+s.Height/2)),2);Box b;
+  var window=Ledges.Front(new Point(s.Left+s.Width/2,s.Top+s.Height/2));Box b;
   if(window==IntPtr.Zero||!GetWindowRect(window,out b)||b.L>s.Left||b.T>s.Top||b.R<s.Right||b.B<s.Bottom)return false;
   // A maximized window with a title bar can also cover the monitor when the taskbar hides itself.
   if(IsZoomed(window)&&(GetWindowLong(window,-16)&0xC00000)==0xC00000)return false;

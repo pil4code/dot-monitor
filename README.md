@@ -77,10 +77,10 @@ This independent community project has no affiliation with OpenAI, Anthropic or 
 ## Build from source
 
 1. Install [Node.js 24 LTS](https://nodejs.org/), the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) and .NET Framework 4.8. Codex or Claude Code needs to have run locally for activity to appear.
-2. [Download the source ZIP](https://github.com/pil4code/tokenpals/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `.\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Tokenpals before rebuilding.
+2. [Download the source ZIP](https://github.com/pil4code/tokenpals/archive/refs/heads/main.zip), extract it and open Windows PowerShell in the folder containing `build.ps1`. Review the script, then run `powershell -ExecutionPolicy Bypass -File .\build.ps1`. It downloads a pinned WebView2 SDK from NuGet, checks its SHA-256 digest, creates local settings and compiles the desktop app. Close Tokenpals before rebuilding.
 3. Open **outputs/Tokenpals.exe**. The desktop app runs a local Node process and displays the dashboard in WebView2.
 
-To package the installer, install Inno Setup and run `.\package.ps1 -Compiler 'path\to\ISCC.exe'`. The script expects a Windows Node distribution with its LICENSE next to node.exe.
+To package the installer, install Inno Setup and run `powershell -ExecutionPolicy Bypass -File .\package.ps1 -Compiler 'path\to\ISCC.exe'`. The script starts the packaged app once to test it. It expects a Windows Node distribution with its LICENSE next to node.exe.
 
 ## Data and privacy
 
@@ -93,8 +93,8 @@ Claude costs use the [standard Claude API prices](https://platform.claude.com/do
 ## Development
 
 - Run `node work/check.cjs` for pricing and simulated Discord checks.
-- Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview. Add a tab and `claude` for the Claude side, such as `node work/render.cjs overview claude`.
-- Regenerate artwork with `python work/dot.py` and `python work/clawd.py`, then `python work/clear.py` for the transparent dashboard copies and `python work/icon.py` for the app icon, from the repository root with Pillow installed.
+- Run `node work/test-app.cjs` for an isolated settings and analytics test. Run `node work/test-data.cjs` for damaged files and unusual log lines. Run `node outputs/monitor.cjs --test` for local history validation. This writes an ignored usage sample. Run `node work/render.cjs` with Chrome installed for a synthetic preview. Add a tab and `claude` for the Claude side, such as `node work/render.cjs overview claude`.
+- Regenerate artwork with `python work/dot.py` and `python work/clawd.py`, then `python work/pals.py` for the dashboard, pets and wardrobe, `python work/duo.py` for the shared Discord animations and `python work/icon.py` for the app icon, from the repository root with Pillow installed.
 
 ## License and artwork
 

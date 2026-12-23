@@ -28,9 +28,16 @@ function modelName(model){
   const m=/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$|\[)/.exec(model)
   return m?'Claude '+m[1][0].toUpperCase()+m[1].slice(1)+' '+m[2]+(m[3]?'.'+m[3]:''):model
 }
-const files=new Map(),owners=new Map()
+const files=new Map(),owners=new Map(),turns=new Set()
 const levels={low:'Low',medium:'Medium',high:'High',xhigh:'Extra high',max:'Max'}
-const fresh=ino=>({id:true,ino,end:0,tail:'',days:new Map(),hours:new Map(),groups:new Map(),extra:new Map(),seen:new Map()})
+const fresh=ino=>({id:true,ino,end:0,tail:'',days:new Map(),hours:new Map(),groups:new Map(),extra:new Map(),seen:new Map(),turns:new Set()})
+// Resumed sessions copy old prompts and edits too. Count each one once.
+function claim(f,id){
+  if(!id)return true
+  if(turns.has(id))return false
+  turns.add(id);f.turns.add(id)
+  return true
+}
 function consume(f,chunk){
   const lines=(f.tail+chunk.toString('latin1')).split('\n')
   f.tail=lines.pop()
@@ -38,7 +45,7 @@ function consume(f,chunk){
     if(!/"type":\s*"(user|assistant)"/.test(line))continue
     let e
     try{e=JSON.parse(Buffer.from(line,'latin1').toString('utf8'))}catch{continue}
-    if(e&&['user','assistant'].includes(e.type)&&e.message)event(f,e)
+    if(e&&['user','assistant'].includes(e.type)&&e.message)try{event(f,e)}catch{}
   }
 }
 function event(f,e){
@@ -55,7 +62,8 @@ function event(f,e){
       const r=e.toolUseResult
       if(r?.filePath&&Array.isArray(r.structuredPatch)){
         x.files.add(hash(r.filePath))
-        if(r.structuredPatch.length)for(const h of r.structuredPatch)x.lines+=(h.lines||[]).filter(l=>l.startsWith('+')).length
+        if(!claim(f,e.uuid));
+        else if(r.structuredPatch.length)for(const h of r.structuredPatch)x.lines+=(h.lines||[]).filter(l=>l.startsWith('+')).length
         else if(r.type==='create'&&r.content)x.lines+=r.content.split('\n').length-Number(r.content.endsWith('\n'))
       }
       if(f.start)f.lastEvent=at
@@ -66,7 +74,7 @@ function event(f,e){
     if(e.isMeta||e.isCompactSummary||/^<(local-command|command-|bash-)/.test(text))return
     // A session that stopped mid-task only counts up to its last logged event.
     if(f.start)finish(f.lastEvent)
-    if(!e.isSidechain&&(e.origin?e.origin.kind==='human':!text.startsWith('<task-notification'))){x.prompts++;f.began=at}
+    if(!e.isSidechain&&(e.origin?e.origin.kind==='human':!text.startsWith('<task-notification'))){if(claim(f,e.uuid))x.prompts++;f.began=at}
     f.start=f.lastEvent=at;f.status='thinking'
     return
   }
@@ -103,7 +111,7 @@ function read(file){
   const {size,ino}=fs.statSync(file)
   let f=files.get(file)
   if(!f||f.ino!==ino||size<f.end){
-    if(f)for(const id of f.seen.keys())owners.delete(id)
+    if(f){for(const id of f.seen.keys())owners.delete(id);for(const id of f.turns)turns.delete(id)}
     f=fresh(ino);files.set(file,f)
   }
   if(size===f.end)return
@@ -128,8 +136,9 @@ function restore(present){
     try{
       const o=JSON.parse(fs.readFileSync(path.join(cacheDir,name),'utf8'))
       const f={...fresh(0),project:o.project,latest:o.latest,saved:true,days:new Map(o.days),hours:new Map(o.hours),groups:new Map(o.groups),
-        extra:new Map(o.extra.map(([d,x])=>[d,{...x,files:new Set(x.files)}])),seen:new Map(o.ids.map(id=>[id,[Infinity]]))}
+        extra:new Map(o.extra.map(([d,x])=>[d,{...x,files:new Set(x.files)}])),seen:new Map(o.ids.map(id=>[id,[Infinity]])),turns:new Set(o.turns)}
       for(const id of o.ids)owners.set(id,f)
+      for(const id of f.turns)turns.add(id)
       files.set(name,f)
     }catch{}
   }
@@ -141,7 +150,7 @@ function keep(file,f){
     fs.mkdirSync(cacheDir,{recursive:true})
     const target=cachePath(file)
     fs.writeFileSync(target+'.tmp',JSON.stringify({project:f.project,latest:f.latest,days:[...f.days],hours:[...f.hours],groups:[...f.groups],
-      extra:[...f.extra].map(([d,x])=>[d,{...x,files:[...x.files]}]),ids:[...f.seen.keys()]}))
+      extra:[...f.extra].map(([d,x])=>[d,{...x,files:[...x.files]}]),ids:[...f.seen.keys()],turns:[...f.turns]}))
     fs.renameSync(target+'.tmp',target)
     f.dirty=false
   }catch{}

@@ -5,6 +5,14 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.2.3
+
+- Resumed Claude sessions no longer count prompts and added lines twice
+- Levels, settings and usage survive damaged files and unusual log lines
+- The app recovers by itself when its page or usage service stops
+- Pets handle overlapping windows, interrupted drags and disconnected monitors
+- Evenly placed level bars and many smaller dashboard fixes
+
 ## Added in 2.2.2
 
 - Desktop pets can sit on windows and move along with them

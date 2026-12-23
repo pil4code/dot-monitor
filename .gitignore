@@ -21,6 +21,7 @@
 !/work/
 /work/*
 !/work/Tokenpals.cs
+!/work/Compact.cs
 !/work/dot.py
 !/work/clawd.py
 !/work/clear.py

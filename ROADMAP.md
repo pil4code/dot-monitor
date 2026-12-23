@@ -3,7 +3,11 @@
 ## Daily challenge
 
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
-- [ ] Day 2 · Compact always-on-top mode
+- [x] Day 2 · Compact always-on-top mode
+
+## Added in 2.1
+
+- Compact window that stays on top with your pal and today’s usage
 
 ## Changed in 2.0.2
 

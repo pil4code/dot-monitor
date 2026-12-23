@@ -193,11 +193,13 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <option value="10">Ctrl + Shift + F10</option><option value="11">Ctrl + Shift + F11</option>
 </select></label>
 <p class="fine" id="shortcutNote" role="status">Available in the Windows app.</p>
+<label class="field">Compact window on top<input type="checkbox" id="compact" disabled></label>
+<p class="fine">A small window with your pal and today’s usage. Drag it anywhere, or double-click it to open the dashboard. Changes save immediately.</p>
 <label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.0.2</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.1.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -398,7 +400,7 @@ function init(){
  initialized=true;edited=0;el('save').disabled=false;theme()
 }
 el('discord').oninput=e=>{if(e.target.id!=='state')edited=Date.now();preview()}
-el('windows').oninput=e=>{if(e.target.id!=='shortcut')edited=Date.now();theme()}
+el('windows').oninput=e=>{if(!['shortcut','compact'].includes(e.target.id))edited=Date.now();theme()}
 el('theme').onchange=()=>{el('accent').value=brand.themes[el('theme').value];theme()}
 const native=window.chrome?.webview
 native?.addEventListener('message',e=>{
@@ -409,11 +411,14 @@ native?.addEventListener('message',e=>{
    el('shortcutNote').textContent=warning||'Show or focus Tokenpals. Press again to hide. Changes save immediately.'
    return
  }
- if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
+ if(e.data.startsWith('compact:')){el('compact').disabled=false;el('compact').checked=e.data==='compact:1'}
+ else if(e.data.startsWith('startup:')){el('startup').disabled=false;el('startup').checked=e.data==='startup:1'}
  else el('version').textContent=e.data
 })
 native?.postMessage('startup?')
 native?.postMessage('shortcut:?')
+native?.postMessage('compact?')
+el('compact').onchange=()=>native?.postMessage('compact:'+(el('compact').checked?'1':'0'))
 el('shortcut').onchange=()=>native?.postMessage('shortcut:'+el('shortcut').value)
 el('checkUpdate').onclick=()=>{el('version').textContent='Checking…';native?.postMessage('update')}
 el('source').onclick=async e=>{

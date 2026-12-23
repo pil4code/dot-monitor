@@ -27,6 +27,10 @@ Turn on **Settings → Windows → Switch to the tool I’m using** to change si
 
 Claude usage comes from Claude Code logs on this PC. Chats on claude.ai are not included. Claude Code does not log plan limits, so limit forecasts are only available for Codex.
 
+## Keep your pal on top
+
+Turn on **Compact window** from the tray menu or **Settings** for a small always-on-top window with Dot or Clawd, their status and today’s tokens and estimated cost. Drag it anywhere, double-click it to open the dashboard, or right-click it for options. It remembers its place.
+
 ## Explore
 
 | [Insights](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/insights.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v2.0.0/discord.png) |

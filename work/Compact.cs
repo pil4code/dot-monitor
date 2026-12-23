@@ -26,7 +26,8 @@ class CompactForm:Form {
   Text="Tokenpals compact";Icon=icon;
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;
   StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
-  Size=new Size(S(236),S(80));
+  // The saved position belongs to the width it was saved with.
+  Size=new Size(S(Read("CompactW",0)>=S(300)?300:236),S(80));
   small=new Font("Segoe UI",9);big=new Font("Segoe UI",15,FontStyle.Bold);
   var menu=new ContextMenuStrip();
   menu.Items.Add("Open dashboard",null,delegate{open();});
@@ -122,7 +123,7 @@ class CompactForm:Form {
  protected override void OnMouseUp(MouseEventArgs e){
   base.OnMouseUp(e);
   if(e.Button!=MouseButtons.Left)return;
-  if(moved){Keep();Write("CompactX",Left);Write("CompactY",Top);}
+  if(moved){Keep();Write("CompactX",Left);Write("CompactY",Top);Write("CompactW",Width);}
   else if(CloseBox.Contains(e.Location)&&CloseBox.Contains(grab))Turn(false);
  }
  protected override void OnMouseDoubleClick(MouseEventArgs e){

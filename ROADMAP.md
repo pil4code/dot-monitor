@@ -9,6 +9,7 @@
 
 - Desktop pets can sit on windows and move along with them
 - Pets no longer have a shadow
+- The compact window comes back in the right place in the Both view
 
 ## Added in 2.2.1
 

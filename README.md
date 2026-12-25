@@ -11,11 +11,11 @@ See where your Codex and Claude Code tokens go. Tokenpals reads usage on your Wi
 
 **[Download for Windows x64](https://github.com/pil4code/tokenpals/releases/latest/download/Tokenpals-Setup.exe)** · [Release notes](https://github.com/pil4code/tokenpals/releases/latest) · [Roadmap](ROADMAP.md) · [Report a bug or request a feature](https://github.com/pil4code/tokenpals/issues/new/choose)
 
-[![Codex and Claude together with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-both.png)](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-both.png)
+[![Codex and Claude together with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-both.png)](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-both.png)
 
 | Codex with Dot | Claude with Clawd |
 | --- | --- |
-| [![Codex overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-codex.png)](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-codex.png) | [![Claude overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-claude.png)](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/overview-claude.png) |
+| [![Codex overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-codex.png)](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-codex.png) | [![Claude overview with demo activity](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-claude.png)](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/overview-claude.png) |
 
 ## Install
 
@@ -39,9 +39,11 @@ Turn on **Compact window** from the tray menu or **Settings** for a small always
 
 ## Desktop pets
 
-![Dot and Clawd sitting on a window](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/pets.png)
+![Dot and Clawd sitting on a window](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/pets.png)
 
 Turn on **Desktop pets** from the tray menu or **Settings** and your pal stands on the taskbar. It works when your tool works, naps after five quiet minutes and celebrates when a task finishes. Click it for today’s usage, double-click it for the dashboard, or drag it and let go to put it on the taskbar or on top of any window. It moves along with the window, drops down when the window is covered or minimized, and hops back when it returns. Pets hide on a monitor that shows a full-screen app.
+
+![Clawd asking for permission, and Dot and Clawd giving a high-five](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/friends.png)
 
 Stroke your pal with the mouse for hearts, or throw it. In **Both**, Dot and Clawd chat, high-five and nap side by side when they sit close together.
 
@@ -49,15 +51,15 @@ Stroke your pal with the mouse for hearts, or throw it. In **Both**, Dot and Cla
 
 ## Levels and wardrobe
 
-[![Wardrobe with levels, hats and laptops](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/wardrobe.png)](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/wardrobe.png)
+[![Wardrobe with levels, hats and laptops](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/wardrobe.png)](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/wardrobe.png)
 
 Each pal levels up from the days you use its tool. An active day gives 10 XP, plus up to 10 more for your streak. Tokens don’t count, so spending more never helps. Levels unlock hats, laptops and dashboard backgrounds in **Settings**, from a cap at level 2 to deep space at level 11. Hats and laptops also show on the desktop pets and compact window, but not on Discord. Pals dress up for Halloween, December and New Year on their own, unless you turn off **Seasonal outfits**.
 
 ## Explore
 
-| [Insights](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/insights-codex.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/discord-both.png) |
+| [Insights](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/insights-codex.png) | [Discord](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/discord-both.png) |
 | --- | --- |
-| ![Insights preview for Codex](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/insights-codex.png) | ![Discord preview for Codex and Claude together](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/discord-both.png) |
+| ![Insights preview for Codex](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/insights-codex.png) | ![Discord preview for Codex and Claude together](https://github.com/pil4code/tokenpals/releases/download/v2.3.0/discord-both.png) |
 | Compare projects, models, reasoning levels and hourly activity. See your busiest day, unlocked milestones and estimated cache savings. | Choose cards and captions, preview each state, set a rotation interval and hide activity when idle. |
 
 Screenshots use synthetic data. Calendar comparisons show the current partial day, week or month against the previous full period. The monthly projection extrapolates from the current month’s pace. Folder names are grouped locally. Identical folder names share one row.

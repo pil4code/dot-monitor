@@ -17,7 +17,7 @@ class MonitorForm:Form {
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
  Process worker;
- const string VersionText="2.2.3";
+ const string VersionText="2.3.0";
  [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
  [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
  const string ShortcutPath=@"HKEY_CURRENT_USER\Software\Pil4code\DotMonitor";
@@ -96,6 +96,10 @@ class MonitorForm:Form {
  CompactForm compact;
  Pets pets;
  readonly Dictionary<string,Pal> before=new Dictionary<string,Pal>();
+ readonly HashSet<string> told=new HashSet<string>();
+ // What a click on the current notification does.
+ Action clicked;
+ void Notify(int time,string title,string text,Action click){clicked=click;tray.ShowBalloonTip(time,title,text,ToolTipIcon.Info);}
  bool stay=true,quit=false,checking=false;
  DateTime nextCheck=DateTime.MinValue;
  readonly long launched=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -183,7 +187,7 @@ class MonitorForm:Form {
     string tag=release["tag_name"];
     if(new Version(tag.TrimStart('v'))<=new Version(VersionText)){Say("Up to date · "+VersionText);return;}
     Say("Available · "+tag);
-    if(!manual&&!Visible){tray.ShowBalloonTip(5000,"Tokenpals "+tag,"Open Settings to install the update.",ToolTipIcon.Info);return;}
+    if(!manual&&!Visible){Notify(5000,"Tokenpals "+tag,"Open Settings to install the update.",Restore);return;}
     foreach(dynamic asset in release["assets"]){
      string name=asset["name"];
      if(name!="Tokenpals-Setup.exe")continue;
@@ -247,8 +251,17 @@ class MonitorForm:Form {
     tray.Text=name+" · "+d["status"]+" · "+Convert.ToInt64(d["today"]).ToString("N0")+" tokens";
     var pals=new List<Pal>();
     foreach(object p in (System.Collections.IEnumerable)d["pals"])pals.Add(new Pal((Dictionary<string,object>)p));
-    compact.Report(name,(string)d["status"],Convert.ToInt64(d["today"]),Convert.ToDouble(d["price"]),pals);
-    pets.Report(pals);
+    var needs=new List<Need>();
+    foreach(object n in (System.Collections.IEnumerable)d["waiting"])needs.Add(new Need((Dictionary<string,object>)n));
+    compact.Report(name,(string)d["status"],Convert.ToInt64(d["today"]),Convert.ToDouble(d["price"]),pals,needs.Count>0?needs[0].Name+" needs you":"");
+    pets.Report(pals);pets.Ask(needs);
+    foreach(var n in needs){
+     // Without pets, or with notifications on, Windows tells it once. Not while that window is already in front.
+     if(!told.Add(n.Key)||pets.On&&!(bool)d["notify"]||Finder.InFront(n))continue;
+     var asked=n;
+     Notify(5000,n.Name+" needs you",n.What+(n.Project==""?"":" · "+n.Project),delegate{if(!Finder.Go(asked))Restore();});
+    }
+    told.RemoveWhere(k=>!needs.Exists(n=>n.Key==k));
     foreach(var p in pals){
      Pal old;
      // Switching tools can reveal an older completion or level, which is not news.
@@ -256,12 +269,12 @@ class MonitorForm:Form {
       bool notify=(bool)d["notify"];
       if(p.Completed>Math.Max(old.Completed,launched)){
        pets.Cheer(p.Source,"Done!","Task finished");
-       if(notify)tray.ShowBalloonTip(4000,p.Name+" finished","A task is complete.",ToolTipIcon.Info);
+       if(notify)Notify(4000,p.Name+" finished","A task is complete.",Restore);
       }
       if(p.Level>old.Level){
        string pet=p.Source=="claude"?"Clawd":"Dot";
        pets.Cheer(p.Source,"Level "+p.Level+"!","See the wardrobe");
-       if(notify)tray.ShowBalloonTip(4000,pet+" reached level "+p.Level,"See what is new in Settings.",ToolTipIcon.Info);
+       if(notify)Notify(4000,pet+" reached level "+p.Level,"See what is new in Settings.",Restore);
       }
      }
     }
@@ -294,6 +307,7 @@ class MonitorForm:Form {
   menu.Items.Add("Check for updates",null,delegate{Restore();CheckUpdate(true);});
   menu.Items.Add("Exit",null,delegate{quit=true;Close();});
   SetupSummary(scale);tray.Visible=true;
+  tray.BalloonTipClicked+=delegate{if(clicked!=null)clicked();};
   PalArt.Load(Home);
   pets=new Pets(ShortcutPath,scale,Restore);
   pets.Changed+=delegate{pet.Checked=pets.On;Say("pets:"+(pets.On?"1":"0"));};

@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path')
 // Usage: node work/render.cjs [tab] [codex|claude|both] [mood] [settings as JSON]
 const [,,,side,mood,extra]=process.argv,source=side||'codex',demo=require('./demo.cjs')(source),prefs=require('../outputs/preferences.cjs')
-if(mood)demo.pals.forEach(p=>p.mood=mood)
+if(mood)demo.pals.forEach(p=>mood==='waiting'?p.waiting='permission':p.mood=mood)
 fs.writeFileSync('work/profile.svg',require('../outputs/monitor.cjs').profileCard(demo))
 const html=fs.readFileSync('outputs/monitor.html','utf8').replace('update()\n</script>',`
 data=${JSON.stringify({...demo,prefs:{...prefs.view(demo.prefs,source),...extra&&JSON.parse(extra)}})};render()

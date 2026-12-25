@@ -3,18 +3,82 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 // One side as the worker reports it.
 class Pal {
- public string Source,Name,Mood,Hat,Laptop;public long Today,Completed;public double Price;public int Level;
+ public string Source,Name,Mood,Hat,Laptop;public long Today,Completed;public double Price;public int Level;public bool Waits;
  public Pal(Dictionary<string,object> d){
   Source=(string)d["source"];Name=(string)d["name"];Mood=(string)d["mood"];Hat=(string)d["hat"];Laptop=(string)d["laptop"];
-  Today=Convert.ToInt64(d["today"]);Price=Convert.ToDouble(d["price"]);Completed=Convert.ToInt64(d["completed"]);Level=Convert.ToInt32(d["level"]);
+  Today=Convert.ToInt64(d["today"]);Price=Convert.ToDouble(d["price"]);Completed=Convert.ToInt64(d["completed"]);Level=Convert.ToInt32(d["level"]);Waits=d.ContainsKey("waiting");
+ }
+}
+// A session that cannot go on until the user answers.
+class Need {
+ public string Source,Name,Key,What,Project;public int Pid;
+ public Need(Dictionary<string,object> d){
+  Source=(string)d["source"];Name=Source=="claude"?"Claude":"Codex";Key=(string)d["key"];Project=(string)d["project"];Pid=Convert.ToInt32(d["pid"]);
+  What=(string)d["what"]=="question"?"Has a question":"Asks permission";
+ }
+}
+// Finds the window a session runs in, so a click can bring it to the front.
+static class Finder {
+ [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)] struct Entry{public int Size,Usage,Id;public IntPtr Heap;public int Module,Threads,Parent,Priority,Flags;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=260)]public string File;}
+ [DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(int flags,int id);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,EntryPoint="Process32FirstW")] static extern bool First(IntPtr list,ref Entry e);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,EntryPoint="Process32NextW")] static extern bool Next(IntPtr list,ref Entry e);
+ [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+ [DllImport("kernel32.dll")] static extern bool AttachConsole(int id);
+ [DllImport("kernel32.dll")] static extern bool FreeConsole();
+ [DllImport("kernel32.dll")] static extern IntPtr GetConsoleWindow();
+ [DllImport("kernel32.dll")] static extern bool SetConsoleCtrlHandler(IntPtr handler,bool ignore);
+ [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,int kind);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+ [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+ [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ static IntPtr Face(int id){try{using(var p=Process.GetProcessById(id))return p.MainWindowHandle;}catch(Exception){return IntPtr.Zero;}}
+ static DateTime Born(int id){try{using(var p=Process.GetProcessById(id))return p.StartTime;}catch(Exception){return DateTime.MinValue;}}
+ public static IntPtr Window(Need n){
+  if(n.Source!="claude"){
+   // The Codex app runs as ChatGPT. Other apps with these names are left out.
+   foreach(var name in new[]{"ChatGPT","Codex"})foreach(var p in Process.GetProcessesByName(name))using(p)try{
+    if(p.MainWindowHandle!=IntPtr.Zero&&p.MainModule.FileName.IndexOf("Codex",StringComparison.OrdinalIgnoreCase)>=0)return p.MainWindowHandle;
+   }catch(Exception){}
+   return IntPtr.Zero;
+  }
+  var all=new Dictionary<int,Entry>();var list=CreateToolhelp32Snapshot(2,0);
+  var e=new Entry{Size=Marshal.SizeOf(typeof(Entry))};
+  if(First(list,ref e))do all[e.Id]=e;while(Next(list,ref e));
+  CloseHandle(list);
+  // The session has no window itself. Its app or terminal is one of its parents.
+  int id=n.Pid;var born=Born(id);
+  for(int i=0;i<12&&all.TryGetValue(id,out e)&&!e.File.Equals("explorer.exe",StringComparison.OrdinalIgnoreCase);i++){
+   // Windows reuses process numbers, and a real parent is never younger.
+   var time=Born(id);if(time>born)break;if(time!=DateTime.MinValue)born=time;
+   var w=Face(id);if(w!=IntPtr.Zero&&IsWindowVisible(w))return w;
+   id=e.Parent;
+  }
+  // Windows Terminal can host a console it did not start. The console knows its window.
+  FreeConsole();
+  if(!AttachConsole(n.Pid))return IntPtr.Zero;
+  SetConsoleCtrlHandler(IntPtr.Zero,true);
+  var top=GetConsoleWindow();if(top!=IntPtr.Zero)top=GetAncestor(top,3);
+  FreeConsole();
+  return top!=IntPtr.Zero&&IsWindowVisible(top)?top:IntPtr.Zero;
+ }
+ public static bool InFront(Need n){var w=Window(n);return w!=IntPtr.Zero&&w==GetForegroundWindow();}
+ public static bool Go(Need n){
+  var w=Window(n);if(w==IntPtr.Zero)return false;
+  if(IsIconic(w))ShowWindow(w,9);
+  return SetForegroundWindow(w);
  }
 }
 // Draws pals from the same sprite sheets as the dashboard.
@@ -141,7 +205,15 @@ class PetForm:Form {
  Pal pal;
  string first,second;
  string shown="";
- DateTime happy=DateTime.MinValue,talk=DateTime.MinValue;
+ // A short act, such as a cheer, replaces what the pal normally does.
+ string act="";DateTime acting=DateTime.MinValue,talk=DateTime.MinValue;
+ Need need;Action answer;DateTime answered=DateTime.MinValue;
+ // Steps away from its place to meet the other pet, and how far it wants to go.
+ int lean,goal;DateTime stepped=DateTime.MinValue;
+ // Sideways speed of a throw, from where the mouse was a moment ago.
+ double drift;readonly List<KeyValuePair<DateTime,Point>> trail=new List<KeyValuePair<DateTime,Point>>();
+ // Stroking is a few turns of the mouse without a button.
+ int turns,heading,far;DateTime stroke=DateTime.MinValue,purr=DateTime.MinValue;
  double speed;bool falling,holding,moved,dropped;Point grab;
  // The seat is where the pet stands now. Home is the window it was put on, and it returns there.
  IntPtr seat,home;int seatX,homeX;
@@ -172,21 +244,52 @@ class PetForm:Form {
  public void Land(){
   if(holding||falling||seat!=IntPtr.Zero)return;
   var a=Screen.FromPoint(new Point(spot.X+Width/2,spot.Y+Height/2)).WorkingArea;
-  Location=new Point(Math.Max(a.Left-Width/4,Math.Min(spot.X,a.Right-Width*3/4)),Floor(a));
+  Location=new Point(Math.Max(a.Left-Width/4,Math.Min(spot.X,a.Right-Width*3/4))+lean,Floor(a));
  }
  public void Report(Pal next){pal=next;}
- public void Cheer(string line,string more){happy=DateTime.UtcNow.AddMilliseconds(3840);Speak(line,more);}
+ public void Cheer(string line,string more){Act("happy",3840);Speak(line,more);}
+ public void Act(string mood,int time){act=mood;acting=DateTime.UtcNow.AddMilliseconds(time);}
+ bool Acting{get{return DateTime.UtcNow<acting;}}
+ // Free to spend time with the other pet.
+ public bool Free{get{return Visible&&!holding&&!falling&&need==null&&!Acting&&DateTime.UtcNow>=talk;}}
+ public bool Settled{get{return Visible&&!holding&&!falling&&need==null;}}
+ public bool Arrived{get{return lean==goal;}}
+ public Pal Now{get{return pal;}}
+ public int Zoom{get{return zoom;}}
+ public IntPtr Seat{get{return seat;}}
+ public int Ground{get{return Feet;}}
+ public int Base{get{return Left+Width/2-lean;}}
+ public void Lean(int to){goal=to;}
+ public void Ask(Need next,Action go){
+  if((need==null?"":need.Key)==(next==null?"":next.Key))return;
+  need=next;answer=go;goal=0;
+  talk=DateTime.MinValue;Paint();
+ }
+ // One line in a small bubble.
+ public void Say(string line){first=line;second="";talk=DateTime.UtcNow.AddMilliseconds(2100);Paint();}
  void Speak(string line,string more){first=line;second=more;talk=DateTime.UtcNow.AddSeconds(5);Paint();}
  public void Show(bool on){
   if(on==Visible)return;
-  if(on){Land();shown="";Show();Paint();clock.Start();}else{clock.Stop();holding=false;Hide();}
+  if(on){Land();shown="";Show();Paint();clock.Start();}else{clock.Stop();holding=false;lean=goal=0;Hide();}
  }
- void Fall(){seat=IntPtr.Zero;speed=0;falling=true;clock.Interval=15;}
+ void Fall(){seat=IntPtr.Zero;speed=drift=0;lean=goal=0;falling=true;clock.Interval=15;}
  void Step(){
-  if(falling){clock.Interval=15;if(!holding)Drop();}else if(!holding)Sit();
+  if(falling){clock.Interval=15;if(!holding)Drop();}else if(!holding){Walk();Sit();}
   Paint();
  }
+ void Walk(){
+  var now=DateTime.UtcNow;
+  if(lean==goal||(now-stepped).TotalMilliseconds<60)return;
+  stepped=now;int step=S(3);
+  lean+=Math.Max(-step,Math.Min(step,goal-lean));
+  Land();
+ }
  void Drop(){
+  if(drift!=0){
+   int middle=Left+Width/2+(int)Math.Round(drift);
+   // The outer edges of the monitors are walls. So is a monitor whose floor is higher or that shows a full-screen app.
+   var here=Screen.FromPoint(Middle).Bounds;if(Array.Exists(Screen.AllScreens,s=>middle>=s.Bounds.Left&&middle<s.Bounds.Right&&Feet-S(20)<s.Bounds.Bottom&&(s.Bounds==here||!Pets.Busy(s.Bounds))))Left=middle-Width/2;else drift*=-.6;
+  }
   int from=Feet,ground=Area.Bottom,top;IntPtr below=IntPtr.Zero;
   speed=Math.Min(speed+S(2),S(48));
   if(speed>0){below=Ledges.Below(Middle.X,from-1,Headroom,out top);if(below!=IntPtr.Zero&&top<ground)ground=top;else below=IntPtr.Zero;}
@@ -194,8 +297,10 @@ class PetForm:Form {
   if(speed>0&&y>=ground){
    y=ground;
    // One small bounce, then stand still.
-   if(speed>S(14))speed=-speed*.3;
+   if(speed>S(14)){speed=-speed*.3;drift*=.7;}
+   else if(Math.Abs(drift)>S(2)){speed=0;drift*=.85;}
    else{
+    drift=0;
     falling=false;clock.Interval=80;seat=below;Ledges.Box b;
     if(seat!=IntPtr.Zero&&Ledges.Place(seat,out b))seatX=Middle.X-b.L;
     if(dropped){dropped=false;home=seat;homeX=seatX;placed(Left);}
@@ -212,7 +317,7 @@ class PetForm:Form {
   if(seat!=IntPtr.Zero){
    if(!Ledges.Place(seat,out b)){Fall();return;}
    // Ride along, and stay on the edge when the window gets narrower.
-   int x=b.L+Math.Max(0,Math.Min(seatX,b.R-b.L))-Width/2;
+   int x=b.L+Math.Max(0,Math.Min(seatX,b.R-b.L))-Width/2+lean;
    if(!Reachable(x+Width/2,b.T)){var a=Area;Left=Math.Max(a.Left-Width/4,Math.Min(x,a.Right-Width*3/4));Fall();return;}
    if(x!=Left||Feet!=b.T){Left=x;Feet=b.T;quick=now.AddMilliseconds(600);}
    clock.Interval=now<quick?15:80;
@@ -227,19 +332,22 @@ class PetForm:Form {
   int back=b.L+Math.Max(0,Math.Min(homeX,b.R-b.L));
   if(!Reachable(back,b.T)||Ledges.Below(back,b.T,Headroom,out top)!=home)return;
   // Dropping in from above could catch the edge of another window, so step right onto it.
-  Left=back-Width/2;Feet=b.T;seat=home;seatX=homeX;
+  lean=goal=0;Left=back-Width/2;Feet=b.T;seat=home;seatX=homeX;
  }
  new void Paint(){
   if(!IsHandleCreated)return;
   var time=DateTime.UtcNow;int frame=PalArt.Now;
   // Nothing to do when the picture has not changed.
-  var next=frame+pal.Mood+pal.Hat+pal.Laptop+(time<happy)+(time<talk?first+second:"")+(holding&&moved);
+  string mood=time<acting?act:holding&&moved?"happy":need!=null?"waiting":pal.Mood;bool words=need!=null||time<talk;
+  // A cheer may speak in between. The request comes back afterwards.
+  if(need!=null&&time>=talk){first=need.Source==pal.Source?"I need you!":need.Name+" waits";second=need.What;}
+  var next=frame+mood+pal.Hat+pal.Laptop+(words?first+second:"");
   if(next==shown)return;
   shown=next;
   using(var image=new Bitmap(Width,Height,PixelFormat.Format32bppPArgb)){
    using(var g=Graphics.FromImage(image)){
-    PalArt.Draw(g,new Rectangle(0,bubble,64*zoom,64*zoom),pal,time<happy||holding&&moved?"happy":pal.Mood,frame);
-    if(time<talk)Bubble(g);
+    PalArt.Draw(g,new Rectangle(0,bubble,64*zoom,64*zoom),pal,mood,frame);
+    if(words)Bubble(g);
    }
    IntPtr screen=GetDC(IntPtr.Zero),memory=CreateCompatibleDC(screen),bits=image.GetHbitmap(Color.FromArgb(0)),old=SelectObject(memory,bits);
    try{
@@ -250,8 +358,8 @@ class PetForm:Form {
  }
  void Bubble(Graphics g){
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-  int w=Math.Min(Width-2,(int)Math.Ceiling(Math.Max(g.MeasureString(first,bold).Width,g.MeasureString(second,plain).Width))+S(14)),h=bubble-S(3),r=S(12);
-  int x=(Width-w)/2,y=0;
+  int w=Math.Min(Width-2,(int)Math.Ceiling(Math.Max(g.MeasureString(first,bold).Width,g.MeasureString(second,plain).Width))+S(14)),h=second==""?S(22):bubble-S(3),r=S(12);
+  int x=(Width-w)/2,y=bubble-S(3)-h;
   using(var shape=new GraphicsPath())using(var back=new SolidBrush(PalArt.Back(pal.Name)))using(var edge=new Pen(PalArt.Accent(pal.Name),Math.Max(1f,scale)))
   using(var middle=new StringFormat(StringFormatFlags.NoWrap){Alignment=StringAlignment.Center,Trimming=StringTrimming.EllipsisCharacter})using(var soft=new SolidBrush(Color.FromArgb(200,200,212))){
    shape.AddArc(x+1,y+1,r,r,180,90);shape.AddArc(x+w-r-1,y+1,r,r,270,90);shape.AddArc(x+w-r-1,y+h-r-1,r,r,0,90);shape.AddArc(x+1,y+h-r-1,r,r,90,90);shape.CloseFigure();
@@ -268,22 +376,50 @@ class PetForm:Form {
  }
  protected override void OnMouseDown(MouseEventArgs e){
   base.OnMouseDown(e);
-  if(e.Button==MouseButtons.Left){holding=true;moved=false;grab=e.Location;clock.Interval=80;}
+  if(e.Button==MouseButtons.Left){holding=true;moved=false;trail.Clear();grab=e.Location;clock.Interval=80;}
  }
  protected override void OnMouseMove(MouseEventArgs e){
   base.OnMouseMove(e);
+  if(e.Button==MouseButtons.None)Stroke(e.X);
   if(!holding||e.Button!=MouseButtons.Left)return;
   if(!moved&&Math.Abs(e.X-grab.X)+Math.Abs(e.Y-grab.Y)<S(5))return;
-  moved=true;falling=false;seat=home=IntPtr.Zero;Location=new Point(Left+e.X-grab.X,Top+e.Y-grab.Y);
+  moved=true;falling=false;lean=goal=0;seat=home=IntPtr.Zero;Location=new Point(Left+e.X-grab.X,Top+e.Y-grab.Y);
+  trail.Add(new KeyValuePair<DateTime,Point>(DateTime.UtcNow,Location));
+ }
+ void Stroke(int x){
+  var now=DateTime.UtcNow;
+  if((now-stroke).TotalMilliseconds>1500){turns=heading=0;far=x;stroke=now;}
+  int way=Math.Sign(x-far);
+  if(way==0)return;
+  if(way==heading){far=x;return;}
+  if(Math.Abs(x-far)<S(8))return;
+  if(heading!=0)turns++;
+  heading=way;far=x;stroke=now;
+  if(turns<3||need!=null||holding||falling||now<purr)return;
+  turns=0;purr=now.AddSeconds(5);Act("love",2600);
+ }
+ // The speed over the last tenth of a second. A pause before letting go means a drop, not a throw.
+ bool Toss(out double x,out double y){
+  x=y=0;var now=DateTime.UtcNow;
+  trail.RemoveAll(p=>(now-p.Key).TotalMilliseconds>120);
+  if(trail.Count<2)return false;
+  double time=Math.Max(15,(trail[trail.Count-1].Key-trail[0].Key).TotalMilliseconds);
+  Point a=trail[0].Value,b=trail[trail.Count-1].Value;double top=S(34);
+  x=Math.Max(-top,Math.Min(top,(b.X-a.X)*15/time));y=Math.Max(-top,Math.Min(top,(b.Y-a.Y)*15/time));
+  return Math.Abs(x)+Math.Abs(y)>S(9);
  }
  protected override void OnMouseUp(MouseEventArgs e){
   base.OnMouseUp(e);
   if(!holding)return;
-  if(moved)Release();
-  else{
+  double x,y;
+  if(moved){
+   if(!Toss(out x,out y)){Release();return;}
+   Release();drift=x;speed=y;Say("Wheee!");
+  }else{
    holding=false;
    if(e.Button==MouseButtons.Left){
-    if(DateTime.UtcNow<talk){talk=DateTime.MinValue;Paint();}
+    if(need!=null){answered=DateTime.UtcNow;answer();}
+    else if(DateTime.UtcNow<talk){talk=DateTime.MinValue;Paint();}
     else Speak(Short(pal.Today)+" tokens","$"+pal.Price.ToString("F2")+" · Level "+pal.Level);
    }
   }
@@ -293,6 +429,8 @@ class PetForm:Form {
  void Release(){
   holding=false;
   if(!moved)return;
+  // It would vanish behind a full-screen app, so it goes back to where it was.
+  if(Pets.Busy(Screen.FromPoint(Middle).Bounds))Location=spot;
   // Come back to the nearest screen before falling.
   var a=Area;Location=new Point(Math.Max(a.Left-Width/4,Math.Min(Left,a.Right-Width*3/4)),Math.Max(a.Top-bubble,Math.Min(Top,Floor(a))));
   // Letting go a little below an edge still counts as putting the pet on it. The nearest edge wins.
@@ -301,7 +439,7 @@ class PetForm:Form {
   if(near!=int.MinValue&&(top==int.MaxValue||Feet-near<=top-Feet))Feet=near;
   dropped=true;Fall();
  }
- protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left)open();}
+ protected override void OnMouseDoubleClick(MouseEventArgs e){base.OnMouseDoubleClick(e);if(e.Button==MouseButtons.Left&&(DateTime.UtcNow-answered).TotalSeconds>1)open();}
  protected override void OnFormClosing(FormClosingEventArgs e){if(e.CloseReason==CloseReason.UserClosing)e.Cancel=true;base.OnFormClosing(e);}
  protected override void Dispose(bool disposing){if(disposing){clock.Dispose();bold.Dispose();plain.Dispose();}base.Dispose(disposing);}
 }
@@ -314,27 +452,98 @@ class Pets:IDisposable {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
  readonly string store;readonly float scale;readonly Action open;
  readonly Dictionary<string,PetForm> pets=new Dictionary<string,PetForm>();
+ // Alerts the user has clicked. They stay quiet until the session asks again.
+ readonly HashSet<string> seen=new HashSet<string>();
+ List<Need> needs=new List<Need>();
+ readonly Timer social=new Timer{Interval=500};
+ readonly Random luck=new Random();
+ DateTime meet=DateTime.MinValue;bool together,playing;
  readonly Timer watch=new Timer{Interval=1500};
  List<Pal> latest=new List<Pal>();
  public event EventHandler Changed;
  public bool On{get;private set;}
  public Pets(string store,float scale,Action open){
   this.store=store;this.scale=scale;this.open=open;
-  watch.Tick+=delegate{Refresh();};
+  watch.Tick+=delegate{Refresh();};social.Tick+=delegate{Hang();};
  }
  int Read(string name,int other){try{return Convert.ToInt32(Registry.GetValue(store,name,other)??other);}catch(Exception){return other;}}
  void Write(string name,int value){try{Registry.SetValue(store,name,value);}catch(Exception){}}
  public void Begin(){if(Read("Pets",0)==1)Turn(true);}
  public void Turn(bool on){
   On=on;Write("Pets",on?1:0);
-  if(on)watch.Start();else watch.Stop();
+  if(on){watch.Start();social.Start();}else{watch.Stop();social.Stop();}
   Refresh();
   if(Changed!=null)Changed(this,EventArgs.Empty);
  }
  public void Report(List<Pal> pals){latest=pals;Refresh();}
- public void Cheer(string source,string line,string more){PetForm pet;if(On&&pets.TryGetValue(source,out pet))pet.Cheer(line,more);}
+ public void Cheer(string source,string line,string more){
+  PetForm pet;if(!On||!pets.TryGetValue(source,out pet))return;
+  pet.Cheer(line,more);
+  // A finished task is worth a high-five.
+  if(together){high=true;meet=DateTime.UtcNow.AddSeconds(5);}
+ }
+ bool high;
+ public void Ask(List<Need> list){needs=list;seen.RemoveWhere(k=>!list.Exists(n=>n.Key==k));Tell();}
+ // The tool's own pet waves. When it is not on screen, the other one passes the message on.
+ void Tell(){
+  var asks=needs.FindAll(n=>!seen.Contains(n.Key));
+  foreach(var pair in pets){
+   PetForm own;
+   var n=asks.Find(q=>q.Source==pair.Key)??asks.Find(q=>!pets.TryGetValue(q.Source,out own)||!own.Visible);
+   if(!pair.Value.Visible)n=null;
+   pair.Value.Ask(n,n==null?(Action)null:delegate{seen.Add(n.Key);if(!Finder.Go(n))this.open();Tell();});
+  }
+ }
+ // Dot speaks first in the first list, whoever has time in the second.
+ static readonly string[][] talks={new[]{"Hi Clawd!","Hi Dot!"},new[]{"Race you!","No legs?"},new[]{"Nice claws","Nice fluff"}},
+  chats={new[]{"Ship it?","Ship it!"},new[]{"Tabs?","Spaces!"},new[]{"It's a bug","A feature!"},new[]{"Coffee?","Always."},new[]{"Works here","Ship your PC"},new[]{"Lunch?","Tokens!"}},
+  busy={new[]{"Need help?","Almost done"},new[]{"Tests pass?","Shhh..."},new[]{"Go go go!","Typing..."}};
+ // Two pets on the same edge and close together spend time with each other.
+ void Hang(){
+  PetForm a,b;
+  if(playing||!pets.TryGetValue("codex",out a)||!pets.TryGetValue("claude",out b))return;
+  int gap=Math.Abs(a.Base-b.Base),touch=43*a.Zoom;
+  bool near=a.Settled&&b.Settled&&a.Seat==b.Seat&&Math.Abs(a.Ground-b.Ground)<3&&gap>=(int)(40*scale)&&gap<=(int)(240*scale);
+  if(!near){together=high=false;a.Lean(0);b.Lean(0);return;}
+  var now=DateTime.UtcNow;
+  if(!together){together=true;meet=now.AddSeconds(6);}
+  bool nap=a.Now.Mood=="sleeping"&&b.Now.Mood=="sleeping";
+  // They nap side by side.
+  if(nap&&!high){Closer(a,b,gap,touch);return;}
+  a.Lean(0);b.Lean(0);
+  if(now<meet||!a.Free||!b.Free)return;
+  bool idle=a.Now.Mood=="ready"&&b.Now.Mood=="ready",awake=a.Now.Mood!="sleeping"&&b.Now.Mood!="sleeping";
+  bool five=high||idle&&luck.Next(2)==0;high=false;
+  meet=now.AddSeconds(luck.Next(60,180));
+  if(five)Five(a,b,gap,touch);else if(awake)Chat(a,b,idle);
+ }
+ static void Closer(PetForm a,PetForm b,int gap,int touch){
+  int walk=Math.Max(0,gap-touch)/2,way=a.Base<b.Base?1:-1;
+  a.Lean(walk*way);b.Lean(-walk*way);
+ }
+ static bool Fine(PetForm a,PetForm b){return !a.IsDisposed&&!b.IsDisposed&&a.Settled&&b.Settled;}
+ async void Five(PetForm a,PetForm b,int gap,int touch){
+  playing=true;
+  try{
+   Closer(a,b,gap,touch);
+   for(int i=0;i<40&&Fine(a,b)&&!(a.Arrived&&b.Arrived);i++)await Task.Delay(100);
+   if(!Fine(a,b))return;
+   a.Act("five",1920);b.Act("five",1920);
+   await Task.Delay(2100);
+  }finally{playing=false;}
+ }
+ async void Chat(PetForm a,PetForm b,bool idle){
+  playing=true;
+  try{
+   bool own=idle&&luck.Next(3)==0;var pool=own?talks:idle?chats:busy;var line=pool[luck.Next(pool.Length)];
+   // The one with more time starts.
+   PetForm one=a,two=b;if(!own&&(idle?luck.Next(2)==0:a.Now.Mood!="ready"&&b.Now.Mood=="ready")){one=b;two=a;}
+   one.Say(line[0]);await Task.Delay(1900);
+   if(Fine(a,b))two.Say(line[1]);
+  }finally{playing=false;}
+ }
  // Games, videos and presentations in full screen get their monitor to themselves. Other monitors keep their pets.
- static bool Busy(Rectangle s){
+ public static bool Busy(Rectangle s){
   var window=Ledges.Front(new Point(s.Left+s.Width/2,s.Top+s.Height/2));Box b;
   if(window==IntPtr.Zero||!GetWindowRect(window,out b)||b.L>s.Left||b.T>s.Top||b.R<s.Right||b.B<s.Bottom)return false;
   // A maximized window with a title bar can also cover the monitor when the taskbar hides itself.
@@ -356,6 +565,7 @@ class Pets:IDisposable {
    if(show)pet.Land();
   }
   foreach(var pair in pets)if(!latest.Exists(p=>p.Source==pair.Key))pair.Value.Show(false);
+  Tell();
  }
- public void Dispose(){watch.Dispose();foreach(var pet in pets.Values)pet.Dispose();}
+ public void Dispose(){watch.Dispose();social.Dispose();foreach(var pet in pets.Values)pet.Dispose();}
 }

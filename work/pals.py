@@ -4,9 +4,9 @@ import sys,json
 sys.path.insert(0,'work/lib');sys.path.insert(0,'work')
 from PIL import Image, ImageDraw
 import dot,clawd
-pets={'codex':dot,'claude':clawd};moods=['working','thinking','ready','sleeping','happy'];gear=['cap','headphones','wizard','crown','mint','rose','gold']
+pets={'codex':dot,'claude':clawd};moods=['working','thinking','ready','sleeping','happy','waiting','five','love'];gear=['cap','headphones','wizard','crown','mint','rose','gold','santa','pumpkin','party']
 # Without a shadow the feet have to reach the ground, which is row 54.
-drop={'codex':{'thinking':1,'ready':1,'sleeping':-1,'happy':3},'claude':{'thinking':2,'ready':2,'sleeping':2,'happy':2}}
+drop={'codex':{'thinking':1,'ready':1,'sleeping':-1,'happy':3,'waiting':3,'five':3,'love':1},'claude':{'thinking':2,'ready':2,'sleeping':2,'happy':2,'waiting':2,'five':2,'love':2}}
 sheet=Image.new('RGBA',(64*48,64*len(pets)*len(moods)))
 for i,(name,pet) in enumerate(pets.items()):
  for j,mood in enumerate(moods):
@@ -52,6 +52,26 @@ def item(name,pet):
   for a in (-n,-1,n-2):box(x+a,y-7,2,4,'f2bd3c');box(x+a,y-8,2,1,'fff0b8')
   for a in (-n//2-1,n//2):box(x+a,y-5,2,2,'f2bd3c')
   box(x-1,y-2,2,2,'e2557f');box(x-n+2,y-2,2,2,'62d6c4');box(x+n-4,y-2,2,2,'62d6c4')
+ # Seasonal hats are worn for a few weeks a year and are not in the wardrobe.
+ if name=='santa':
+  n=11 if not claude else 13
+  for i in range(9):
+   h=round((n-2)*(1-i/10))
+   box(x-h+i*i//9,y-3-i,2*h,1,'d8344a' if i%4 else 'b9283c')
+  box(x+9,y-12,5,5,'ffffff');box(x+10,y-8,4,1,'dfe4f2')
+  box(x-n,y-2,2*n,4,'ffffff');box(x-n,y+1,2*n,1,'dfe4f2')
+ if name=='pumpkin':
+  n=9 if not claude else 11
+  box(x-n+2,y-9,2*n-4,1,'f7a04a');box(x-n,y-8,2*n,8,'ee7f2d');box(x-n+1,y,2*n-2,1,'c85f1b')
+  for a in (-n//2,n//2-1):box(x+a,y-8,1,8,'c85f1b')
+  box(x-1,y-12,3,4,'5c8a3a');box(x+2,y-12,2,1,'5c8a3a')
+  for a in (-5,3):box(x+a,y-6,2,2,'3a1c0c')
+  box(x-4,y-2,8,1,'3a1c0c')
+ if name=='party':
+  for i in range(12):
+   h=round(8*(1-i/12))
+   box(x-h,y-i,2*h,1,['7df0d0','ff88ab','ffd166'][i//2%3])
+  box(x-2,y-14,4,3,'ffffff')
  return im
 extra=Image.new('RGBA',(64*len(gear),128))
 for i,pet in enumerate(pets):

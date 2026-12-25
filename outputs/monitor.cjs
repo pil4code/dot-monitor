@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 process.argv.push('--dashboard')
-const {stats,prepareArchives,names}=require('./presence.cjs')
+const {stats,prepareArchives,names,waiting}=require('./presence.cjs'),claude=require('./claude.cjs')
 const root='/'+require('node:crypto').randomUUID()+'/'
 const local=file=>path.join(__dirname,file)
 const options=require('./preferences.cjs'),growth=require('./growth.cjs')
@@ -23,6 +23,7 @@ function forecast(files,now){
 const sides=Object.keys(names)
 const gather=source=>stats({...prefs,source,period:'today',showSplit:true})
 const dayStart=t=>new Date(t).setHours(0,0,0,0)
+const costume=now=>prefs.seasonal?growth.season(now):undefined
 // What one side is doing now, for the pets, tray and compact window.
 function side(source,s,now){
   const today=[0,0],days=[]
@@ -33,7 +34,7 @@ function side(source,s,now){
   }
   const wear=options.view(prefs,source)
   return {source,name:names[source],status:s.status,mood:s.status==='ready'&&now-s.latest>300000?'sleeping':s.status,model:s.activity.state,completed:s.completed,
-    today:today[0],price:today[1],hat:wear.hat,laptop:wear.laptop,growth:growth.grow(source,days,now)}
+    today:today[0],price:today[1],hat:costume(now)||wear.hat,laptop:wear.laptop,growth:growth.grow(source,days,now)}
 }
 let lead
 function snapshot(view=options.shown(prefs)){
@@ -136,7 +137,7 @@ function snapshot(view=options.shown(prefs)){
     together={name:sides.map(n=>names[n]).join(' + '),art:'duo-'+sides.map(n=>all[n].status).join('-'),line:sides.map(n=>names[n]+' '+all[n].status).join(' · ')}
   }
   if(view===options.shown(prefs))lead={status,model,pages,latest,...together}
-  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
+  return {limits:forecast(loaded.map(([,f])=>f),now),now,status,model,skipped,daily,profileBest:view==='claude'?undefined:profileBest,completed,season:growth.season(now),pages,latest,comparisons,source:view,lead:both?prefs.source:view,pals:found.map(([source,s])=>side(source,s,now)),prefs:options.view(prefs,view),...reports}
 }
 // Explicit allowlist for public exports. Never serialize a dashboard report.
 function profileCard(d){
@@ -169,6 +170,14 @@ async function test(){
   fs.writeFileSync(local('../work/sample.json'),JSON.stringify(data))
   process.exit()
 }
+// Sessions that cannot go on without the user. Claude is checked more often because its files are tiny.
+let asked=[],needs=[]
+function look(){
+  const old=needs.map(n=>n.key).join()
+  needs=prefs.attention?[...claude.waiting(),...asked]:[]
+  if(data)for(const p of data.pals)p.waiting=needs.find(n=>n.source===p.source)?.what
+  return old!==needs.map(n=>n.key).join()
+}
 let data,live,reading,warm=false,picked=0
 const other=()=>prefs.source==='claude'?'codex':'claude'
 // Helper sessions, such as automatic reviews and subagents, have no context and do not count.
@@ -199,6 +208,8 @@ async function refresh(){
     const initial=!data
     const moved=follow()
     data=snapshot()
+    if(prefs.attention&&(warm||options.shown(prefs)!=='claude'))asked=waiting(gather('codex').loaded)
+    look()
     if(moved)discord()
     if(initial){
       discord()
@@ -210,7 +221,7 @@ async function refresh(){
   return reading
 }
 function report(){
-    console.log(JSON.stringify({source:names[data.source]||'Both',pals:data.pals.map(({growth,model,...p})=>({...p,level:growth.level})),today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
+    console.log(JSON.stringify({source:names[data.source]||'Both',waiting:needs,pals:data.pals.map(({growth,model,...p})=>({...p,level:growth.level})),today:data[1].sums[0],price:data[1].sums[4],prompts:data[1].prompts,completed:data.completed,notify:prefs.notify,tray:prefs.tray,updates:prefs.updates,status:data.status,discord:live?.state||'Off'}))
 }
 const server=http.createServer(async(req,res)=>{
   if(req.headers.host!==host||!req.url.startsWith(root)){res.writeHead(404).end();return}
@@ -229,7 +240,7 @@ const server=http.createServer(async(req,res)=>{
         if(body.source==='both'){prefs=options.save({...prefs,both:true});follow()}
         else if(!Object.hasOwn(names,body.source))throw Error('Unknown source')
         else{prefs=options.save({...prefs,both:false,source:body.source});picked=Date.now()}
-        data=snapshot();discord();report()
+        data=snapshot();look();discord();report()
         res.setHeader('Content-Type','application/json')
         res.end(JSON.stringify({...data,discord:live?.state||'Off'}))
         return
@@ -239,7 +250,8 @@ const server=http.createServer(async(req,res)=>{
       if(body.follow&&!prefs.follow)picked=0
       prefs=options.save({...options.merge(shown==='both'?prefs:{...prefs,source:shown},body,shown),source:prefs.source,both:prefs.both})
       data.prefs=options.view(prefs,options.shown(prefs))
-      for(const p of data.pals)({hat:p.hat,laptop:p.laptop}=options.view(prefs,p.source))
+      for(const p of data.pals){({hat:p.hat,laptop:p.laptop}=options.view(prefs,p.source));p.hat=costume(Date.now())||p.hat}
+      look()
       discord();report()
       res.end(JSON.stringify(options.view(prefs,shown)))
     }catch(e){res.writeHead(400).end(e.message)}
@@ -273,6 +285,7 @@ else server.listen(0,'127.0.0.1',()=>{
   console.log('http://'+host+root)
   const poll=()=>refresh().catch(e=>console.error(e.message))
   poll();setInterval(poll,8000)
+  setInterval(()=>{if(data&&!reading&&look())report()},2000)
   const parent=process.ppid
   setInterval(()=>{try{process.kill(parent,0)}catch{process.exit()}},15000)
 })

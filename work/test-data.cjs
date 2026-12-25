@@ -44,6 +44,30 @@ try{
   fs.rmSync(at('codex/archived_sessions'),{recursive:true,force:true});fs.writeFileSync(at('codex/archived_sessions'),'')
   assert.equal(codex(),30)
 
+  // A Codex question waits until a message answers it. Text that only mentions the tool does not count.
+  const call=(name,id)=>({timestamp:now,type:'response_item',payload:{type:'function_call',name,arguments:'{"questions":[]}',call_id:id}})
+  const output=id=>({timestamp:now,type:'response_item',payload:{type:'function_call_output',call_id:id,output:'{"accepted":true}'}})
+  const said={timestamp:now,type:'response_item',payload:{type:'message',content:'"name":"request_user_input_async"'}}
+  const asks=lines=>{fs.writeFileSync(at('codex/sessions/q.jsonl'),rows(lines));const p=fresh('presence.cjs');return p.waiting(p.stats({...prefs.validate({}),source:'codex',period:'all'}).loaded)}
+  assert.equal(asks([count(10),said,call('shell','a'),output('a')]).length,0)
+  const open=asks([call('request_user_input_async','b'),output('b'),count(20)])
+  assert.deepEqual([open.length,open[0].source,open[0].what],[1,'codex','question'])
+  assert.equal(asks([call('request_user_input_async','b'),output('b'),event({type:'item_completed',item:{type:'UserMessage'}}),count(11)]).length,0)
+  assert.equal(asks([call('request_user_input','c'),count(12)]).length,1)
+  assert.equal(asks([call('request_user_input','c'),output('c'),count(13),count(14)]).length,0)
+  assert.equal(asks([{...call('request_user_input','d'),timestamp:new Date(Date.now()-day).toISOString()},count(15),count(16),count(17)]).length,0)
+
+  // Claude Code sessions tell their own status. Only live ones that need an answer count.
+  const live2=at('claude/sessions');fs.mkdirSync(live2)
+  const put=(name,s)=>fs.writeFileSync(path.join(live2,name),typeof s==='string'?s:JSON.stringify({pid:process.pid,cwd:'C:\\demo\\Clay',status:'waiting',waitingFor:'permission prompt',statusUpdatedAt:Date.now()-9000,...s}))
+  put('1.json',{});put('2.json',{waitingFor:'input needed'});put('3.json',{status:'busy'});put('4.json',{waitingFor:'dialog open'})
+  put('5.json',{pid:4194300});put('6.json','{cut');put('7.json',{statusUpdatedAt:Date.now()});put('8.json',{pid:'x'});put('9.json','null')
+  assert.deepEqual(fresh('claude.cjs').waiting().map(w=>[w.what,w.project]),[['permission','Clay'],['question','Clay']])
+
+  // Seasonal hats have fixed dates.
+  const {season}=fresh('growth.cjs'),on=(m,d)=>season(+new Date(2026,m-1,d,12))
+  assert.deepEqual([on(10,14),on(10,15),on(11,1),on(11,2),on(12,1),on(12,30),on(12,31),on(1,1),on(1,2)],[undefined,'pumpkin','pumpkin',undefined,'santa','santa','party','party',undefined])
+
   // One bad setting is replaced alone.
   const id='123456789012345678',app=at('app');fs.mkdirSync(app)
   for(const f of ['preferences.cjs','settings.example.json'])fs.copyFileSync(path.join(__dirname,'../outputs',f),path.join(app,f))

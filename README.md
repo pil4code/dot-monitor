@@ -43,11 +43,15 @@ Turn on **Compact window** from the tray menu or **Settings** for a small always
 
 Turn on **Desktop pets** from the tray menu or **Settings** and your pal stands on the taskbar. It works when your tool works, naps after five quiet minutes and celebrates when a task finishes. Click it for today’s usage, double-click it for the dashboard, or drag it and let go to put it on the taskbar or on top of any window. It moves along with the window, drops down when the window is covered or minimized, and hops back when it returns. Pets hide on a monitor that shows a full-screen app.
 
+Stroke your pal with the mouse for hearts, or throw it. In **Both**, Dot and Clawd chat, high-five and nap side by side when they sit close together.
+
+**When a tool needs you**, its pal waves and says so. Click it to go to that window. This works when Claude Code asks for permission or has a question, and when Codex has a question. Codex does not log permission requests, so those are not shown. Without pets you get a Windows notification. Turn it off with **Settings → Windows → Tell me when a tool needs me**.
+
 ## Levels and wardrobe
 
 [![Wardrobe with levels, hats and laptops](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/wardrobe.png)](https://github.com/pil4code/tokenpals/releases/download/v2.2.3/wardrobe.png)
 
-Each pal levels up from the days you use its tool. An active day gives 10 XP, plus up to 10 more for your streak. Tokens don’t count, so spending more never helps. Levels unlock hats, laptops and dashboard backgrounds in **Settings**, from a cap at level 2 to deep space at level 11. Hats and laptops also show on the desktop pets and compact window, but not on Discord.
+Each pal levels up from the days you use its tool. An active day gives 10 XP, plus up to 10 more for your streak. Tokens don’t count, so spending more never helps. Levels unlock hats, laptops and dashboard backgrounds in **Settings**, from a cap at level 2 to deep space at level 11. Hats and laptops also show on the desktop pets and compact window, but not on Discord. Pals dress up for Halloween, December and New Year on their own, unless you turn off **Seasonal outfits**.
 
 ## Explore
 
@@ -84,7 +88,7 @@ To package the installer, install Inno Setup and run `powershell -ExecutionPolic
 
 ## Data and privacy
 
-The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches summaries of current and archived logs under LocalAppData/DotMonitor, with folder labels, model names and hashed file names but no prompt text. Claude Code logs are read from CLAUDE_CONFIG_DIR or the current user's .claude directory. Claude Code deletes old logs, so numeric totals, folder labels and hashed file names are kept in the same cache. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
+The dashboard reads local Codex sessions and archives, including compressed logs, from CODEX_HOME or the current user's .codex directory. It caches summaries of current and archived logs under LocalAppData/DotMonitor, with folder labels, model names and hashed file names but no prompt text. Claude Code logs are read from CLAUDE_CONFIG_DIR or the current user's .claude directory. The status files in its sessions folder show when a session is waiting for you. Claude Code deletes old logs, so numeric totals, folder labels and hashed file names are kept in the same cache. The calendar uses local dates. Account totals can differ. An optional ignored profile-record.json beside the executable accepts a numeric longestStreak field for a manually saved profile record.
 
 Discord sharing is off on new installs. Project names, prompts and source code stay local. Automatic update checks contact GitHub for release metadata and can be disabled. Installing an update requires approval and a matching GitHub asset checksum. Settings stay beside the executable. Uninstalling may leave settings and local caches on disk.
 

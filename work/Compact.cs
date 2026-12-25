@@ -13,7 +13,7 @@ class CompactForm:Form {
  readonly Action open;
  readonly Font small,big;
  readonly StringFormat line=new StringFormat(StringFormatFlags.NoWrap){Trimming=StringTrimming.EllipsisCharacter};
- string source="",status="",tokens="Reading history…",cost="";
+ string source="",status="",alert="",tokens="Reading history…",cost="";
  List<Pal> pals=new List<Pal>();
  readonly Bitmap cell=new Bitmap(128,128,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
  readonly Timer clock=new Timer{Interval=80};
@@ -52,8 +52,8 @@ class CompactForm:Form {
   if(on){Arrange(Width);Show();clock.Start();}else{Hide();clock.Stop();}
   if(Changed!=null)Changed(this,EventArgs.Empty);
  }
- public void Report(string source,string status,long today,double price,List<Pal> pals){
-  this.source=source;this.status=status;
+ public void Report(string source,string status,long today,double price,List<Pal> pals,string alert){
+  this.source=source;this.alert=alert;this.status=status;
   tokens=today.ToString("N0");cost="tokens today · $"+price.ToString("F2");
   this.pals=pals;
   int width=S(pals.Count>1?300:236);
@@ -97,13 +97,13 @@ class CompactForm:Form {
   if(!framed)using(var edge=new Pen(PalArt.Edge(source)))g.DrawRectangle(edge,0,0,Width-1,Height-1);
   for(int i=0;i<pals.Count;i++){
    // Enlarging whole pixels first keeps them even at any display scale.
-   using(var c=Graphics.FromImage(cell)){c.Clear(Color.Transparent);PalArt.Draw(c,new Rectangle(0,0,128,128),pals[i],pals[i].Mood,PalArt.Now);}
+   using(var c=Graphics.FromImage(cell)){c.Clear(Color.Transparent);PalArt.Draw(c,new Rectangle(0,0,128,128),pals[i],pals[i].Waits?"waiting":pals[i].Mood,PalArt.Now);}
    g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.PixelOffsetMode=PixelOffsetMode.Half;
    g.DrawImage(cell,PalBox(i));
   }
   g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
   float x=S(pals.Count>1?146:84),w=Width-x-S(8);
-  var head=source==""?"Tokenpals":source=="Both"?"Codex + Claude":source+" · "+(status==""?"":char.ToUpper(status[0])+status.Substring(1));
+  var head=alert!=""?alert:source==""?"Tokenpals":source=="Both"?"Codex + Claude":source+" · "+(status==""?"":char.ToUpper(status[0])+status.Substring(1));
   using(var b=new SolidBrush(PalArt.Accent(source)))g.DrawString(head,small,b,new RectangleF(x,S(8),w-S(16),S(20)),line);
   using(var b=new SolidBrush(Color.White))g.DrawString(tokens,cost==""?small:big,b,new RectangleF(x-S(2),S(24),w+S(6),S(32)),line);
   using(var b=new SolidBrush(Color.FromArgb(176,176,190)))g.DrawString(cost,small,b,new RectangleF(x,S(53),w,S(20)),line);

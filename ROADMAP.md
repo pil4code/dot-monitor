@@ -5,6 +5,13 @@
 - [x] Day 1 · Configurable global shortcut to show, focus or hide Tokenpals
 - [x] Day 2 · Compact always-on-top mode
 
+## Added in 2.3
+
+- Pals wave when Claude Code needs permission or an answer, or when Codex has a question
+- Dot and Clawd chat, high-five and nap together
+- Pets can be stroked and thrown
+- Seasonal hats for Halloween, December and New Year
+
 ## Added in 2.2.3
 
 - Resumed Claude sessions no longer count prompts and added lines twice

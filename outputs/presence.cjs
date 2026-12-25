@@ -33,11 +33,22 @@ function read(file) {
     }
   } finally { fs.closeSync(fd) }
 }
+function question(f,line) {
+  const asks=line.includes('"request_user_input')
+  if (!asks && !f.asked) return
+  const e=JSON.parse(line), p=e.payload
+  if (p.type==='function_call') {
+    if (/^request_user_input(_async)?$/.test(p.name)) f.asked={at:Date.parse(e.timestamp),id:p.call_id,later:p.name.endsWith('_async')}
+  // An async question is only accepted here. Its answer arrives as a message.
+  } else if (p.call_id===f.asked?.id && !f.asked.later) f.asked=null
+}
 function consume(f,chunk) {
       const lines = (f.tail + chunk.toString('latin1')).split('\n')
       f.tail = lines.pop()
       // One unusual line must not stop the rest from being read.
       for (const line of lines) try {
+        // Codex logs a question as a tool call. Its permission requests are not logged.
+        if (/"type":\s*"function_call(_output)?"/.test(line.slice(0,160))) { question(f,line); continue }
         if (!/"type":\s*"(event_msg|turn_context|session_meta)"/.test(line.slice(0,125))) continue
         let e
         try { e = JSON.parse(Buffer.from(line,'latin1').toString('utf8')) } catch { continue }
@@ -66,7 +77,8 @@ function consume(f,chunk) {
         if (!f.extra.has(day)) f.extra.set(day,{prompts:0,files:new Set(),lines:0,intervals:[]})
         const x=f.extra.get(day)
         if (p.type==='task_started') { f.start=f.began=at; f.status='thinking' }
-        if (i?.type==='UserMessage' || p.type==='user_message') x.prompts++
+        if (i?.type==='UserMessage' || p.type==='user_message') { x.prompts++; f.asked=null }
+        if (p.type==='turn_aborted') f.asked=null
         if (i?.type==='Reasoning') f.status='thinking'
         if (['CommandExecution','FileChange','McpToolCall','AgentMessage'].includes(i?.type)) f.status='working'
         if (i?.type==='FileChange' && i.status==='completed') {
@@ -396,4 +408,8 @@ if (require.main===module) {
     lock.unref()
   }
 }
-module.exports={names,mascot,stats,connect,frame,astraCost,prepareArchives,hashFile}
+// Questions Codex asked that have no answer yet. Very old ones were left on purpose.
+function waiting(loaded,now=Date.now()){
+  return loaded.filter(f=>f.asked&&now-f.asked.at<1800000).map(f=>({source:'codex',what:'question',project:f.project||'',pid:0,key:'codex-'+hashFile(String(f.asked.id)).slice(0,16)}))
+}
+module.exports={waiting,names,mascot,stats,connect,frame,astraCost,prepareArchives,hashFile}

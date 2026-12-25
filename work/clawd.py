@@ -1,10 +1,12 @@
 import sys,math
 sys.path.insert(0,'work/lib')
 from PIL import Image, ImageDraw
+from dot import sparks,hearts
 def bob(mode,k):
  t=k*math.pi/24
  if mode=='sleeping':return 5+round(math.sin(t))
- if mode=='happy':return -round(abs(5*math.sin(3*t)))
+ if mode in ('happy','five'):return -round(abs(5*math.sin(3*t)))
+ if mode=='waiting':return -round(max(0,7*math.sin(4*t)))
  return round(math.sin(2*t))
 def draw(mode,k,clear=False,shadow=True):
  im=Image.new('RGBA',(64,64)) if clear else Image.new('RGB',(64,64),'#050404')
@@ -21,12 +23,14 @@ def draw(mode,k,clear=False,shadow=True):
  if shadow:box(14,52,36,2,'040509')
  # The feet stay on the ground while the body bobs.
  for a in (18,24,37,43):
-  box(a,y+20,3,(7 if mode=='happy' else 51-y-20+1),shade if a in (24,37) else body)
+  box(a,y+20,3,(7 if mode in ('happy','five','waiting') else 51-y-20+1),shade if a in (24,37) else body)
  # Side arms: typing, chin scratch or an idle wave.
  left=right=0
  if mode=='working':left,right=(1,-1) if k//3%2 else (-1,1)
  if mode=='ready' and k%48>=30:right=-4 if k//3%2 else -2
  if mode=='happy':left=right=-6 if k//3%2 else -8
+ if mode=='five':left=right=-9
+ if mode=='waiting':right=-6 if k//3%2 else -11
  box(11,y+9+left,5,5,body);box(48,y+9+right,5,5,body)
  box(11,y+13+left,5,1,shade);box(48,y+13+right,5,1,shade)
  box(15,y,34,21,body);box(15,y,34,1,light);box(15,y+19,34,2,shade)
@@ -34,7 +38,7 @@ def draw(mode,k,clear=False,shadow=True):
  v=y+5+{'working':1,'thinking':-2}.get(mode,0)
  for u in (22,39):
   if mode=='sleeping' or k in (15,16,40):box(u+shift,v+4,3,1,'1d1512')
-  elif mode=='happy':box(u,v+2,1,2,'1d1512');box(u+1,v+1,1,1,'1d1512');box(u+2,v+2,1,2,'1d1512')
+  elif mode in ('happy','five','love'):box(u,v+2,1,2,'1d1512');box(u+1,v+1,1,1,'1d1512');box(u+2,v+2,1,2,'1d1512')
   else:box(u+shift,v,3,6,'1d1512')
  if mode=='working':
   box(18,39,28,13,'57504a');box(19,38,26,13,'cfc7ba')
@@ -61,6 +65,12 @@ def draw(mode,k,clear=False,shadow=True):
   for j in range(14):
    p=(k/24+j*.37)%1
    box(round(6+j*52/13+2*math.sin(j+t)),round(3+p*46),2,2 if (k//3+j)%2 else 1,['ff88ab','87e5fc','ffd166','c4abff','8bf1d3'][j%5])
+ elif mode=='waiting':
+  box(8,6,4,9,'ffd166');box(8,17,4,4,'ffd166')
+ elif mode=='five':
+  sparks(box,k)
+ elif mode=='love':
+  hearts(box,k)
  else:
   for j,row in enumerate(['0110110','1111111','1111111','0111110','0011100','0001000']):
    for a,c in enumerate(row):

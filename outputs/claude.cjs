@@ -166,4 +166,20 @@ function load(){
   }
   return {loaded:[...files.values()],skipped}
 }
-module.exports={load,claudeCost,modelName}
+// Each open session keeps its live status in a small file: busy, idle or waiting.
+// https://code.claude.com/docs/en/agent-view
+function waiting(now=Date.now()){
+  const dir=path.join(root,'..','sessions'),list=[]
+  let names=[]
+  try{names=fs.readdirSync(dir).filter(n=>/^\d+\.json$/.test(n))}catch{}
+  for(const name of names)try{
+    const s=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8')),since=s.statusUpdatedAt||s.updatedAt
+    // An open menu or dialog is something the user started, so it needs no reminder.
+    if(s.status!=='waiting'||s.waitingFor==='dialog open'||!Number.isSafeInteger(s.pid)||!Number.isFinite(since)||now-since<3000)continue
+    // A session that crashed can leave its file behind.
+    try{process.kill(s.pid,0)}catch(e){if(e.code!=='EPERM')continue}
+    list.push({source:'claude',what:s.waitingFor==='input needed'?'question':'permission',project:path.basename(String(s.cwd||'')),pid:s.pid,key:'claude-'+s.pid+'-'+since})
+  }catch{}
+  return list
+}
+module.exports={load,waiting,claudeCost,modelName}

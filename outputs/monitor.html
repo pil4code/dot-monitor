@@ -199,6 +199,8 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <div class="fitting"><canvas class="pal" style="width:142px" width="64" height="64" id="lookPreview" role="img"></canvas></div>
 <div id="growth"></div>
 <label class="field">Hat<select id="hat"><option value="none">None</option><option value="cap">Cap</option><option value="headphones">Headphones</option><option value="wizard">Wizard hat</option><option value="crown">Crown</option></select></label>
+<label class="field">Seasonal outfits<input type="checkbox" id="seasonal"></label>
+<p class="fine">Your pals dress up for Halloween, December and New Year. The hat you picked comes back afterwards.</p>
 <label class="field">Laptop<select id="laptop"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="gold">Gold</option></select></label>
 <label class="field">Dashboard background<select id="scene"><option value="forest">Forest</option><option value="city">City</option><option value="sea">Sea</option><option value="space">Space</option></select></label>
 <label class="field">Dashboard glow<select id="look"><option value="classic">Classic</option><option value="mint">Mint</option><option value="rose">Rose</option><option value="solar">Solar</option><option value="nova">Nova</option></select></label></section>
@@ -215,12 +217,14 @@ body[data-theme=Daylight] #year{background:var(--base);color:var(--ink);border-c
 <label class="field">Compact window on top<input type="checkbox" id="compact" disabled></label>
 <p class="fine">A small window with your pal and today’s usage. Drag it anywhere, or double-click it to open the dashboard. Changes save immediately.</p>
 <label class="field">Desktop pets<input type="checkbox" id="pets" disabled></label>
-<p class="fine">Your pal sits on the taskbar, works when your tool works and naps when you’re away. Click for today’s usage, right-click to hide, or drag it onto the taskbar or any window. It moves along with that window. Hidden while a full-screen app is open.</p>
+<p class="fine">Your pal sits on the taskbar, works when your tool works and naps when you’re away. Click for today’s usage, stroke it with the mouse, right-click to hide, or drag or throw it onto the taskbar or any window. It moves along with that window. In Both, Dot and Clawd chat and high-five when they sit close together. Hidden while a full-screen app is open.</p>
 <label class="field">Start in tray at sign-in<input type="checkbox" id="startup" disabled></label>
 <label class="field">Keep running when closed<input type="checkbox" id="tray"></label>
 <label class="field">Notify when a task finishes<input type="checkbox" id="notify"></label>
+<label class="field">Tell me when a tool needs me<input type="checkbox" id="attention"></label>
+<p class="fine">Your pal waves when Claude Code asks for permission or has a question, or when Codex has a question. Click your pal to go there. Codex does not log permission requests. Without desktop pets you get a Windows notification.</p>
 <label class="field">Check GitHub for updates daily<input type="checkbox" id="updates"></label>
-<div class="row"><small id="version">Tokenpals 2.2.3</small><button id="checkUpdate">Check now</button></div>
+<div class="row"><small id="version">Tokenpals 2.3.0</small><button id="checkUpdate">Check now</button></div>
 <p class="fine">Updates ask before installation. Use Exit in the tray menu to stop sharing and quit.</p>
 <h3>Achievements</h3><div id="badges"></div></section></div>
 <div class="row settingsBar" id="saveBar" hidden><span id="saveMsg" role="status"></span><button id="save" class="primary" disabled>Save settings</button></div>
@@ -274,8 +278,8 @@ function animate(always){
   if(!canvas?.offsetParent)return
   const c=canvas.getContext('2d');c.clearRect(0,0,64,64);drawPal(c,0,0,64,pal,mood,k,tint)
  }
- data.pals.forEach((p,i)=>show(el('pals').children[i]?.querySelector('canvas'),p,party[p.source]>Date.now()?'happy':p.mood))
- show(el('lookPreview'),{source:data.lead,hat:el('hat').value,laptop:el('laptop').value},trying==='laptop'?'working':'ready')
+ data.pals.forEach((p,i)=>show(el('pals').children[i]?.querySelector('canvas'),p,party[p.source]>Date.now()?'happy':p.waiting?'waiting':p.mood))
+ show(el('lookPreview'),{source:data.lead,hat:trying!=='hat'&&el('seasonal').checked&&data.season||el('hat').value,laptop:el('laptop').value},trying==='laptop'?'working':'ready')
 }
 let trying=''
 // The timer rests while the window is hidden. Each refresh still draws, so opening it never shows an empty scene.
@@ -458,7 +462,7 @@ function preview(){
 function cycle(){card++;rotation=Date.now();preview()}
 el('next').onclick=cycle
 setInterval(()=>{if(!el('discord').hidden){if(Date.now()-rotation>=Math.max(15,+el('interval').value)*1000)cycle();else preview()}},1000)
-const checks=['enabled','timer','showModel','tray','updates','notify','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
+const checks=['enabled','timer','showModel','tray','updates','notify','attention','seasonal','follow'],fields=['applicationId','activityType','interval','idleMinutes','theme','accent','look','hat','laptop','scene'],states=['working','thinking','ready']
 function wardrobe(){
  const r=data[0],best=Math.max(data.profileBest||0,streaks(data.daily,new Date(data.now).setHours(0,0,0,0)).longest)
  const goals=[['First flight',r.prompts,1,'prompt'],['In the flow',r.prompts,100,'prompts'],['Solar streak',best,7,'days in a row'],['Supernova',r.sums[0],1e9,'tokens']]
@@ -555,7 +559,7 @@ el('save').onclick=async()=>{
   const res=await fetch('preferences',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})
   if(!res.ok)throw Error(await res.text())
   data.prefs=await res.json()
-  if(data.source!=='both')Object.assign(data.pals[0],{hat:data.prefs.hat,laptop:data.prefs.laptop})
+  if(data.source!=='both')Object.assign(data.pals[0],{hat:data.prefs.seasonal&&data.season||data.prefs.hat,laptop:data.prefs.laptop})
   if(!el('startup').disabled)native?.postMessage('startup:'+(el('startup').checked?'1':'0'))
   el('saveMsg').textContent='Settings saved';init()
  }catch(e){el('saveMsg').textContent=e.message}
@@ -682,7 +686,7 @@ function render(){
   if(p.completed>(finished[p.source]??Infinity))party[p.source]=Date.now()+3840
   finished[p.source]=p.completed
   find('canvas').setAttribute('aria-label',brands[p.source].pet)
-  find('.status').textContent=p.name+' · '+mood[p.mood];find('.model').replaceChildren(...(p.model||'No model recorded').split(' · ').flatMap((t,j,all)=>{const b=document.createElement('span');b.textContent=t+(all[j+1]?' ·':'');return j?[' ',b]:[b]}))
+  find('.status').textContent=p.name+' · '+(p.waiting?'Needs you':mood[p.mood]);find('.model').replaceChildren(...(p.model||'No model recorded').split(' · ').flatMap((t,j,all)=>{const b=document.createElement('span');b.textContent=t+(all[j+1]?' ·':'');return j?[' ',b]:[b]}))
   find('.level span').textContent='Level '+g.level
   find('progress').max=g.to-g.from;find('progress').value=g.xp-g.from;find('.level').title=fmt(g.xp)+' / '+fmt(g.to)+' XP'
  })

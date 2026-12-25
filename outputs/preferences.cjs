@@ -27,7 +27,7 @@ function validate(p){
     claude:{applicationId:claudeId,theme:['Clay','Cream'].includes(p.claude?.theme)?p.claude.theme:'Clay',
       accent:/^#[0-9a-f]{6}$/i.test(p.claude?.accent)?p.claude.accent:'#d97757',look:looks(p.claude?.look),...outfit(p.claude)},
     duo:{theme:pickFrom(['Dusk','Dawn'],p.duo?.theme,'Dusk'),accent:color(p.duo?.accent,'#e39ab4'),look:looks(p.duo?.look),...outfit(p.duo)},
-    notify:!!p.notify,follow:!!p.follow,tray:p.tray!==false,updates:p.updates!==false}
+    notify:!!p.notify,attention:p.attention!==false,seasonal:p.seasonal!==false,follow:!!p.follow,tray:p.tray!==false,updates:p.updates!==false}
 }
 // Replaces only the values that are not valid, so one mistake does not reset the rest.
 function repair(p){

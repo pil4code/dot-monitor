@@ -51,4 +51,9 @@ function grow(source,times,now){
   // A wrong clock must not remove later days from the file, so they are only left out here.
   return {...measure(new Set([...days].filter(d=>d<=stamp(now)))),unlocks}
 }
-module.exports={grow,measure,unlocks}
+// A few weeks a year the pals dress up.
+function season(now){
+  const d=new Date(now),day=(d.getMonth()+1)*100+d.getDate()
+  return day>=1015&&day<=1101?'pumpkin':day===1231||day===101?'party':day>=1201?'santa':undefined
+}
+module.exports={grow,measure,unlocks,season}
